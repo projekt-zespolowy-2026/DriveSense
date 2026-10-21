@@ -1,69 +1,78 @@
 # Wstępna analiza projektu: System Telemetrii i Diagnostyki Pojazdowej (IoT + AI)
 
+---
+
 ## 1. Cel i zakres
 
-System monitorowania parametrów jazdy, diagnostyki usterek silnika (kody DTC) oraz automatycznej oceny stanu technicznego pojazdu.
+System służy do monitorowania parametrów jazdy, diagnostyki usterek silnika (kody DTC) oraz oceny stanu technicznego pojazdu.
 
-Urządzenie pokładowe oparte na **ESP32** odczytuje parametry z magistrali pojazdu (OBD-II/CAN) i rejestruje je lokalnie w pamięci urządzenia (architektura *Store & Forward*). W przypadku wykrycia błędu DTC zapala się fizyczna, czerwona dioda ostrzegawcza. Po zakończeniu trasy i wykryciu sieci Wi-Fi (np. domowej lub hotspotu) ESP32 automatycznie przesyła zebrany pakiet danych na backend.
+Urządzenie pokładowe oparte na ESP32 odczytuje parametry z magistrali pojazdu (OBD-II/CAN) i zapisuje je lokalnie na karcie micro-SD lub w pamięci wewnętrznej (architektura *Store & Forward*). W przypadku wykrycia błędu DTC zapala się fizyczna, czerwona dioda ostrzegawcza. Po zakończeniu trasy i połączeniu z siecią Wi-Fi (np. domową lub z telefonu) ESP32 przesyła zebrany pakiet danych na backend. Dane można też przenieść ręcznie na karcie SD lub pendrivie.
 
-Aplikacja webowa udostępnia funkcjonalności dla 3 różnych ról użytkowników, a zintegrowany moduł AI analizuje przesłaną trasę, generując syntetyczny wskaźnik kondycji pojazdu (*Health Score*) oraz raport potencjalnych anomalii.
+Aplikacja webowa udostępnia funkcje dla 3 ról użytkowników, a moduł AI analizuje przesłaną trasę, wyliczając wskaźnik kondycji pojazdu (*Health Score*) oraz wskazując potencjalne anomalie w pracy silnika.
 
-### MVP:
-* **Moduł ESP32:** Odczyt podstawowych parametrów silnika (prędkość, RPM, temperatura cieczy chłodzącej, obciążenie silnika / ciśnienie) z częstotliwością 1–2 Hz oraz sprawdzanie obecności kodów błędów DTC.
-* **Sygnalizacja sprzętowa:** Czerwona dioda LED zapalająca się na płytce w momencie wystąpienia usterki DTC; dioda statusowa (stan zapisu / synchronizacja Wi-Fi).
-* **Tryb symulatora na biurko:** Wbudowany tryb demonstracyjny w ESP32 pozwalający na odtworzenie trasy i wstrzyknięcie błędu przyciskiem bez konieczności schodzenia do samochodu.
-* **Buforowanie i synchronizacja:** Zapis próbek do pamięci Flash (LittleFS/SPIFFS) i automatyczny zrzut trasy przez `HTTP POST` po połączeniu z Wi-Fi.
-* **3 role użytkowników (RBAC):**
-  * **Kierowca:** Podgląd swoich aut, historia tras, ogólny stan zdrowia pojazdu (*Health Score*) i ostrzeżenia.
-  * **Mechanik / Serwisant:** Szczegółowy wgląd w kody DTC, wykresy telemetryczne z zarejestrowanych przejazdów oraz podpowiedzi diagnostyczne AI.
-  * **Administrator:** Zarządzanie kontami użytkowników, przypisywanie urządzeń ESP32 do pojazdów.
-* **Panel webowy:** Responsywny interfejs z wykresami parametrów trasy, historią przejazdów i rejestrem usterek.
-* **Moduł AI (analityka po trasie):** Algorytm wyliczający wskaźnik zdrowia auta (0–100%) oraz wykrywający anomalie parametrów pracy silnika.
+**MVP:**
 
-### Rozszerzenia:
-* Kasowanie kodów błędów DTC z poziomu panelu mechanika (polecenie zwrotne dla ESP32).
-* Generowanie raportu PDF z podsumowaniem stanu pojazdu (np. przed zakupem lub przeglądem).
-* Zapis logów na zewnętrzną kartę micro-SD dla wielogodzinnych tras.
-* Powiadomienia e-mail przy wykryciu usterki zagrażającej bezpieczeństwu (np. przegrzewanie silnika).
-* Ręczny import plików z logami CSV (np. z programów VCDS / scan-tool) jako alternatywa dla sprzętu.
+- **Moduł ESP32:** odczyt podstawowych parametrów silnika (prędkość, RPM, temperatura cieczy chłodzącej, obciążenie silnika / ciśnienie) z częstotliwością 1–2 Hz oraz sprawdzanie kodów błędów DTC.
+- **Sygnalizacja sprzętowa:** czerwona dioda LED zapalająca się w momencie wystąpienia usterki DTC oraz dioda statusowa (stan zapisu / połączenie Wi-Fi).
+- **Zapis i synchronizacja danych:** logowanie próbek na kartę micro-SD (lub do pamięci Flash) i automatyczne wysyłanie trasy przez HTTP POST po połączeniu z Wi-Fi.
+- **Obsługa wcześniej zebranych logów:** możliwość wgrania gotowych plików z trasami (np. z pendrive'a lub karty SD) bezpośrednio w aplikacji lub odczytania ich przez ESP32, co pozwala na przetestowanie i pokazanie działania systemu na prawdziwych danych bez schodzenia do samochodu.
+- **3 role użytkowników (RBAC):**
+  - **Kierowca:** podgląd swoich aut, historia tras, ogólny stan pojazdu (Health Score) i ostrzeżenia.
+  - **Mechanik / Serwisant:** szczegółowy wgląd w kody DTC, wykresy telemetryczne z przejazdów oraz podpowiedzi diagnostyczne.
+  - **Administrator:** zarządzanie kontami użytkowników, przypisywanie urządzeń ESP32 do pojazdów.
+- **Panel webowy:** czytelny interfejs z wykresami parametrów trasy, historią przejazdów i rejestrem usterek.
+- **Moduł AI (analityka po trasie):** algorytm wyliczający wskaźnik kondycji auta (0–100%) oraz wykrywający anomalie w parametrach pracy silnika.
+
+**Rozszerzenia:**
+
+- Kasowanie kodów błędów DTC z poziomu panelu mechanika (polecenie zwrotne dla ESP32 przy kolejnej synchronizacji).
+- Generowanie raportu PDF z podsumowaniem stanu pojazdu (np. przed zakupem lub przeglądem).
+- Powiadomienia e-mail przy wykryciu poważnej usterki (np. przegrzewanie silnika).
+- Obsługa logów z zewnętrznych programów diagnostycznych (np. import plików CSV z VCDS).
 
 ---
 
 ## 2. Wymagania niefunkcjonalne
 
-* **Niezawodność transmisji (Store & Forward):** Brak zależności od ciągłego zasięgu komórkowego w trakcie jazdy. Dane są w 100% bezpieczne w pamięci nieulotnej ESP32 i wysyłane dopiero po uzyskaniu stabilnego połączenia Wi-Fi.
-* **Bezpieczeństwo pojazdu:** Praca kontrolera CAN w trybie pasywnym (*Listen-Only*) lub wykonywanie wyłącznie bezpiecznych, standardowych zapytań diagnostycznych OBD-II (SAE J1979), uniemożliwiających zakłócenie pracy sterowników w samochodzie.
-* **Bezpieczeństwo aplikacji:** Autoryzacja urządzeń ESP32 za pomocą unikalnych kluczy API (*Device Tokens*), kontrola dostępu oparta na 3 rolach (RBAC) oraz szyfrowanie haseł i komunikacji (HTTPS).
-* **Wydajność:** Szybkie renderowanie wykresów z tras (*downsampling* gęstych próbek na potrzeby interfejsu użytkownika), asynchroniczne przeliczanie modeli AI w tle bez blokowania API.
-* **Jakość i prezentacja:** Pełna możliwość demonstracji projektu na biurku za pomocą symulatora sprzętowego bez podłączania do prawdziwego samochodu.
+- **Niezawodność transmisji (Store & Forward):** brak zależności od zasięgu komórkowego w trakcie jazdy. Dane są zapisywane lokalnie na karcie SD / w pamięci Flash i wysyłane dopiero po uzyskaniu połączenia Wi-Fi lub przenoszone fizycznie na nośniku.
+- **Bezpieczeństwo pojazdu:** praca kontrolera CAN w trybie pasywnym (*Listen-Only*) lub wykonywanie wyłącznie standardowych zapytań diagnostycznych OBD-II (SAE J1979), co wyklucza zakłócenie pracy sterowników w samochodzie.
+- **Bezpieczeństwo aplikacji:** autoryzacja urządzeń ESP32 za pomocą kluczy API (Device Tokens), kontrola dostępu oparta na rolach (RBAC) oraz szyfrowanie haseł i komunikacji (HTTPS).
+- **Wydajność:** płynne rysowanie wykresów z tras (uproszczenie gęstych próbek na potrzeby interfejsu użytkownika) oraz przeliczanie modeli AI w tle bez blokowania API.
+- **Prezentacja i testowanie:** możliwość pełnego pokazania działania systemu na podstawie wcześniej nagranych tras z pendrive'a lub karty SD, bez konieczności podłączania układu do auta na żywo.
 
 ---
 
 ## 3. Architektura
 
 ```text
-[ Samochód / Symulator biurkowy ]
-  └── ESP32 + Transceiver CAN + Diody LED
-        ├── [W trakcie jazdy]: Zapis próbek do Flash (LittleFS/SPIFFS)
-        └── [Po złapaniu Wi-Fi]: Pojedynczy HTTP POST /api/trips
-              ↓
-[ REST API Backend ] (FastAPI lub Node.js)
-  ├── Baza Danych (PostgreSQL / SQLite)
-  │     └── Profile, trasy, punkty telemetryczne, kody DTC
-  └── Serwis Analityczny / AI (Python)
-        └── Kalkulacja Vehicle Health Score & Wykrywanie anomalii
-              ↓
-[ Panel Webowy ] (Vite + React)
-  ├── Widok Kierowcy (stan auta, trasy, ostrzeżenia)
-  ├── Widok Mechanika (kody DTC, wykresy, podpowiedzi AI)
-  └── Widok Administratora (użytkownicy, przypisywanie urządzeń)
+[ Samochód (OBD-II / CAN) ]
+  └── ESP32 + Transceiver CAN + Czytnik micro-SD + Diody LED
+        │
+        ├── [W trakcie jazdy]: Zapis próbek na kartę SD / Flash + czerwona LED przy błędzie DTC
+        │
+        └── [Po złapaniu Wi-Fi / Zrzut z nośnika]: Przesłanie logów -> HTTP POST /api/trips (JSON)
+                     │
+                     ▼
+             [ REST API Backend ] (FastAPI lub Node.js)
+                     │
+                     ├── Baza Danych (PostgreSQL / SQLite)
+                     │     └── Profile, trasy, punkty telemetrii, kody DTC, alerty
+                     │
+                     ├── Serwis Analityczny / AI (Python: scikit-learn)
+                     │     └── Kalkulacja Vehicle Health Score i detekcja anomalii
+                     │
+                     ▼
+             [ Panel Webowy (Vite + React) ]
+                     ├── Widok Kierowcy (stan auta, trasy, proste ostrzeżenia)
+                     ├── Widok Mechanika (kody DTC, wykresy PID, diagnoza AI)
+                     └── Widok Administratora (użytkownicy, flota, urządzenia)
 ```
 
-**Główne encje:** `User`, `Role` (Kierowca / Mechanik / Admin), `Vehicle`, `Device` (ESP32), `TripSession`, `TelemetrySample`, `DiagnosticTroubleCode` (DTC), `HealthReport`.
+**Główne encje:** User, Role (Kierowca / Mechanik / Admin), Vehicle, Device (ESP32), TripSession, TelemetrySample, DiagnosticTroubleCode (DTC), HealthReport.
 
 ### Kontrakt wymiany danych (przykładowy ładunek JSON)
 
-Pojedynczy punkt styku między modułem ESP32 a backendem (`POST /api/trips`), umożliwiający w pełni niezależny rozwój warstwy sprzętowej, backendowej i webowej od pierwszego dnia:
+Wspólny format danych między modułem ESP32 (oraz importerem plików z pendrive'a/SD) a backendem (`POST /api/trips`), co pozwala niezależnie rozwijać sprzęt, backend i frontend:
 
 ```json
 {
@@ -72,9 +81,9 @@ Pojedynczy punkt styku między modułem ESP32 a backendem (`POST /api/trips`), u
   "end_time": "2026-10-20T10:25:00Z",
   "dtc_codes": ["P0115"],
   "telemetry": [
-    { "t": 0, "rpm": 850, "speed": 0, "coolant_temp": 45 },
-    { "t": 1, "rpm": 1200, "speed": 15, "coolant_temp": 48 },
-    { "t": 2, "rpm": 2100, "speed": 35, "coolant_temp": 52 }
+    { "t": 0, "rpm": 850, "speed": 0, "coolant_temp": 45, "load": 20 },
+    { "t": 1, "rpm": 1200, "speed": 15, "coolant_temp": 46, "load": 40 },
+    { "t": 2, "rpm": 2100, "speed": 35, "coolant_temp": 50, "load": 65 }
   ]
 }
 ```
@@ -83,75 +92,75 @@ Pojedynczy punkt styku między modułem ESP32 a backendem (`POST /api/trips`), u
 
 ## 4. Tech stack
 
-| Warstwa | Wybór | Uwagi |
-| :--- | :--- | :--- |
-| **Frontend** | Vite + React + TypeScript, Tailwind CSS | Nowoczesny, responsywny interfejs z komponentami `shadcn/ui` |
-| **Stan i zapytania** | TanStack Query | Płynne pobieranie danych i cache'owanie w przeglądarce |
-| **Wykresy** | Recharts / Chart.js | Interaktywne wykresy z trasy (obroty, prędkość, temperatura, doładowanie) |
-| **Backend** | Python (FastAPI) lub Node.js (Express) | FastAPI umożliwia bezpośrednie łączenie logiki API z modelami ML w jednym środowisku |
-| **Baza danych** | PostgreSQL (lub SQLite na start) | Relacyjna baza na użytkowników, trasy i punkty pomiarowe |
-| **AI/ML** | Python, scikit-learn, pandas, numpy | Model anomalii (*Isolation Forest*) oraz algorytm punktacji kondycji (*Health Score*) |
-| **Hardware** | ESP32 DevKit, transceiver CAN SN65HVD230 | C/C++ (PlatformIO / Arduino), biblioteka TWAI/CAN, pamięć LittleFS, diody LED |
-| **DevOps** | Docker Compose, GitHub Actions | Konteneryzacja bazy i backendu do łatwego uruchomienia na maszynie deweloperskiej |
+| Warstwa          | Wybór                                      | Uwagi                                                                                   |
+| ---------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Frontend         | Vite + React + TypeScript, Tailwind CSS    | Responsywny interfejs z gotowymi komponentami shadcn/ui                                 |
+| Stan i zapytania | TanStack Query                             | Pobieranie danych z API i zarządzanie stanem w przeglądarce                             |
+| Wykresy          | Recharts / Chart.js                        | Interaktywne wykresy z trasy (obroty, prędkość, temperatura, obciążenie)                |
+| Backend          | Python (FastAPI) lub Node.js (Express)     | FastAPI ułatwia bezpośrednie połączenie logiki API ze skryptami ML w jednym środowisku  |
+| Baza danych      | PostgreSQL (lub SQLite na start)           | Relacyjna baza na użytkowników, trasy i punkty pomiarowe                                |
+| AI / ML          | Python, scikit-learn, pandas, numpy        | Model anomalii (Isolation Forest) oraz wyliczanie wskaźnika kondycji (Health Score)     |
+| Hardware         | ESP32 DevKit, transceiver CAN SN65HVD230   | C/C++ (PlatformIO / Arduino), obsługa CAN, moduł karty micro-SD / LittleFS, diody LED   |
+| DevOps           | Docker Compose, GitHub Actions             | Konteneryzacja bazy i backendu do szybkiego postawienia projektu lokalnie               |
 
 ---
 
 ## 5. Moduł AI i Analityka Danych
 
-Moduł AI jest uruchamiany asynchronicznie po otrzymaniu nowego logu z trasy. Zamiast skomplikowanych i niestabilnych modeli czasu rzeczywistego, realizuje precyzyjne zadania podsumowujące:
+Moduł AI uruchamia się po odebraniu nowego logu z trasy i wykonuje trzy zadania:
 
-1. **Wskaźnik zdrowia pojazdu (Vehicle Health Score 0–100%):**
-   * Syntetyczna ocena jakości pracy silnika na danej trasie bazująca na: obecności kodów DTC, czasie pracy silnika w nieoptymalnych temperaturach (niedogrzanie / przegrzanie) oraz odsetku próbek wykraczających poza normy.
+1. **Wskaźnik kondycji pojazdu (Vehicle Health Score 0–100%):**
+   - Ogólna ocena pracy silnika na danej trasie wyliczana na podstawie: obecności kodów DTC, czasu pracy silnika w nieodpowiednich temperaturach (niedogrzanie lub przegrzanie) oraz liczby próbek wykraczających poza normy.
 2. **Wykrywanie anomalii w parametrach pracy silnika (Isolation Forest):**
-   * Model uczy się typowych korelacji parametrów (np. relacja obrotów RPM i obciążenia silnika do ciśnienia doładowania / przepływu powietrza).
-   * Wykrywa odchylenia od normy (np. spadek ciśnienia doładowania pod dużym obciążeniem sugerujący nieszczelność dolotu lub problem z zaworem regulacyjnym).
-3. **Interpretator kodów błędów DTC:**
-   * Mapowanie suchych kodów (np. `P0115`, `P0299`) na czytelne dla kierowcy wyjaśnienia, stopień pilności naprawy oraz rekomendowane kroki weryfikacyjne dla mechanika.
+   - Model analizuje zależności między parametrami (np. obroty RPM i obciążenie silnika względem ciśnienia w dolocie czy temperatury).
+   - Wykrywa nietypowe zachowania (np. brak odpowiedniego ciśnienia pod dużym obciążeniem, co może wskazywać na nieszczelność dolotu).
+3. **Tłumaczenie kodów błędów DTC:**
+   - Przekładanie surowych kodów (np. `P0115`, `P0299`) na zrozumiałe dla kierowcy opisy, informację o tym, jak pilna jest naprawa, oraz wskazówki dla mechanika, co warto sprawdzić w pierwszej kolejności.
 
-**Dane do trenowania:** publiczne zbiory OBD-II (np. Kaggle OBD-II dataset), własne logi z przejazdów autem oraz syntetyczne trasy wygenerowane z poziomu symulatora.
+**Dane do trenowania i testów:** publiczne zbiory danych OBD-II (np. z Kaggle) oraz własne logi zebrane podczas wcześniejszych przejazdów samochodem i zapisane na karcie SD / pendrivie.
 
 ---
 
 ## 6. Moduł sprzętowy (ESP32 + CAN)
 
-Konstrukcja warstwy fizycznej została zoptymalizowana pod kątem prostoty, niezawodności i łatwości obrony projektu:
+Warstwa sprzętowa składa się z prostych i sprawdzonych elementów:
 
 1. **Rejestrator OBD-II / CAN (ESP32):**
-   * Układ wpinany w złącze OBD-II za pośrednictwem transceivera CAN SN65HVD230 (3.3V).
-   * Zbieranie standardowych parametrów PID w pętli 1–2 Hz i zapis w buforze pamięci Flash (LittleFS).
-   * Odczyt aktywnych kodów błędów DTC (tryb Service 03 / Mode 03).
-2. **Fizyczna sygnalizacja usterki (Dioda LED):**
-   * **Czerwona LED (Alert DTC):** zapala się w momencie odczytania aktywnego błędu ze sterownika silnika.
-   * **Niebieska/Zielona LED (Status):** mruga podczas rejestracji trasy, świeci światłem ciągłym podczas transmisji danych po Wi-Fi.
-3. **Biurkowy symulator demonstracyjny (Desk Demo):**
-   * Tryb w oprogramowaniu ESP32 odtwarzający zapisaną trasę demonstracyjną z pamięci.
-   * Przycisk podłączony do pinu GPIO, którego wciśnięcie symuluje wystąpienie usterki silnika (zapalenie czerwonej diody i dopisanie kodu błędu DTC do pakietu), co umożliwia bezpieczną i efektowną prezentację przed komisją bez schodzenia na parking.
+   - Układ wpinany w złącze OBD-II przez transceiver CAN SN65HVD230 (3.3V).
+   - Zbieranie standardowych parametrów PID z częstotliwością 1–2 Hz i zapisywanie ich w plikach na karcie micro-SD (lub w pamięci Flash).
+   - Odczyt aktywnych kodów błędów DTC ze sterownika silnika (tryb Mode 03).
+2. **Sygnalizacja świetlna (Diody LED):**
+   - **Czerwona LED (Alert DTC):** zapala się, gdy układ odczyta aktywny błąd ze sterownika silnika.
+   - **Niebieska/Zielona LED (Status):** mruga podczas zapisu trasy na kartę i świeci ciągle podczas przesyłania danych po Wi-Fi.
+3. **Odtwarzanie zebranych logów (na potrzeby prezentacji):**
+   - Zamiast podłączać układ do samochodu w trakcie prezentacji, wykorzystane zostaną wcześniej nagrane, prawdziwe logi z przejazdów zapisane na karcie micro-SD lub pendrivie.
+   - Dane można wysłać z karty SD przez ESP32 po Wi-Fi lub wgrać bezpośrednio z pendrive'a do panelu webowego, żeby pokazać działanie wykresów, wykrywania błędów i analizy AI.
 
 ---
 
-## 7. Ryzyka i ich mitygacja
+## 7. Ryzyka i sposoby radzenia sobie z nimi
 
-| Ryzyko | Rozwiązanie i mitygacja |
-| :--- | :--- |
-| **Brak dostępu do auta podczas prac i na obronie** | Pełny tryb symulatora biurkowego w ESP32 oraz funkcja ręcznego wgrywania plików CSV przez przeglądarkę. |
-| **Utrata zasięgu sieci komórkowej w trasie** | Model *Store & Forward*: logowanie do pamięci lokalnej Flash i synchronizacja dopiero po powrocie pod dom/Wi-Fi. |
-| **Różnice w obsłudze protokołów w różnych autach** | Wykorzystanie ustandaryzowanego protokołu OBD-II (SAE J1979) obecnego w niemal każdym aucie po 2001 r. |
-| **Zbyt skomplikowane i trudne do wytrenowania modele AI** | Skupienie się na gotowym algorytmie *Isolation Forest* oraz estymatorze *Health Score* zamiast RAG i sieci głębokich. |
-| **Przypadkowe zakłócenie elektroniki samochodowej** | Tryb pasywny CAN lub odpytywanie wyłącznie standardowych parametrów diagnostycznych niską częstotliwością. |
+| Ryzyko                                                      | Rozwiązanie                                                                                           |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Brak dostępu do auta podczas kodowania i prezentacji        | Korzystanie z wcześniej zebranych logów z prawdziwych przejazdów zapisanych na pendrivie lub karcie SD |
+| Brak internetu w samochodzie podczas jazdy                  | Zapis lokalny (*Store & Forward*) na kartę SD / Flash i synchronizacja po połączeniu z Wi-Fi lub zrzut z nośnika |
+| Różnice w obsłudze protokołów w różnych autach              | Wykorzystanie standardowego protokołu OBD-II (SAE J1979), który działa w większości aut po 2001 roku  |
+| Zbyt skomplikowane modele AI do wdrożenia                   | Użycie lekkiego i sprawdzonego algorytmu *Isolation Forest* (scikit-learn) oraz prostego wzoru na *Health Score* |
+| Ryzyko zakłócenia elektroniki samochodowej                  | Tryb pasywny CAN lub odpytywanie wyłącznie standardowych parametrów diagnostycznych z niską częstotliwością |
 
 ---
 
 ## 8. Podział ról w 3-osobowym zespole
 
-* **Osoba 1 (Embedded & Hardware):**
-  * Oprogramowanie ESP32 (C/C++ w PlatformIO lub Arduino).
-  * Obsługa magistrali CAN/OBD-II, buforowanie danych w pamięci LittleFS oraz obsługa diod LED i przycisku symulatora.
-  * Implementacja klienta Wi-Fi i wysyłki zgromadzonych danych przez `HTTP POST`.
-* **Osoba 2 (Backend, Baza Danych i Uprawnienia):**
-  * Implementacja REST API w FastAPI lub Node.js/Express.
-  * Model danych, migracje bazy i obsługa ról użytkowników (Kierowca, Mechanik, Administrator).
-  * Endpoint odbierający zrzut trasy z ESP32, walidacja danych oraz przygotowanie kontenerów Docker Compose.
-* **Osoba 3 (Frontend & Moduł AI):**
-  * Budowa panelu webowego w React/Vite z biblioteką wykresów (Recharts) i widokami dla poszczególnych ról.
-  * Przygotowanie modułu analityczno-maszynowego w Pythonie (wskaźnik kondycji *Vehicle Health Score*, model anomalii *Isolation Forest*).
-  * Prezentacja wyników analizy AI, kodów DTC i parametrów jazdy na dashboardzie.
+- **Osoba 1 (Embedded & Hardware):**
+  - Oprogramowanie ESP32 (C/C++) w ESP-IDF.
+  - Obsługa magistrali CAN/OBD-II, zapis logów na kartę micro-SD / Flash oraz obsługa diod LED.
+  - Konfiguracja Wi-Fi i wysyłanie zapisanych plików z trasami przez HTTP POST.
+- **Osoba 2 (Backend, Baza Danych i Uprawnienia):**
+  - Stworzenie REST API w FastAPI lub Node.js/Express.
+  - Baza danych, logowanie i obsługa 3 ról użytkowników (Kierowca, Mechanik, Administrator).
+  - Endpoint do odbierania tras (zarówno z ESP32, jak i wgrywanych z pliku z pendrive'a/SD) oraz konfiguracja Dockera.
+- **Osoba 3 (Frontend & Moduł AI):**
+  - Stworzenie panelu webowego w React/Vite z wykresami (Recharts) i widokami dla poszczególnych ról.
+  - Napisanie skryptów analitycznych w Pythonie (wyliczanie *Vehicle Health Score* i detekcja anomalii *Isolation Forest*).
+  - Wyświetlanie wyników analizy AI, kodów DTC i parametrów jazdy w aplikacji.
