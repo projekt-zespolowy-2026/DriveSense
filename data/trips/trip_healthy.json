@@ -1,0 +1,2109 @@
+{
+  "device_id": "ESP32",
+  "vin": "WVGZZZ1TZ6W121203",
+  "start_time": "2026-11-01T11:01:40Z",
+  "end_time": "2026-11-01T11:06:40Z",
+  "dtc_codes": [],
+  "telemetry": [
+    {
+      "t": 0,
+      "rpm": 0,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 0
+    },
+    {
+      "t": 1,
+      "rpm": 248,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 96
+    },
+    {
+      "t": 2,
+      "rpm": 256,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 92
+    },
+    {
+      "t": 3,
+      "rpm": 1148,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 46
+    },
+    {
+      "t": 4,
+      "rpm": 902,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 19
+    },
+    {
+      "t": 5,
+      "rpm": 904,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 17
+    },
+    {
+      "t": 6,
+      "rpm": 898,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 16
+    },
+    {
+      "t": 7,
+      "rpm": 902,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 17
+    },
+    {
+      "t": 8,
+      "rpm": 908,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 17
+    },
+    {
+      "t": 9,
+      "rpm": 904,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 16
+    },
+    {
+      "t": 10,
+      "rpm": 905,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 18
+    },
+    {
+      "t": 11,
+      "rpm": 896,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 18
+    },
+    {
+      "t": 12,
+      "rpm": 903,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 18
+    },
+    {
+      "t": 13,
+      "rpm": 907,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 17
+    },
+    {
+      "t": 14,
+      "rpm": 908,
+      "speed": 0,
+      "coolant_temp": 42,
+      "load": 19
+    },
+    {
+      "t": 15,
+      "rpm": 898,
+      "speed": 3,
+      "coolant_temp": 42,
+      "load": 88
+    },
+    {
+      "t": 16,
+      "rpm": 896,
+      "speed": 5,
+      "coolant_temp": 42,
+      "load": 88
+    },
+    {
+      "t": 17,
+      "rpm": 957,
+      "speed": 8,
+      "coolant_temp": 43,
+      "load": 88
+    },
+    {
+      "t": 18,
+      "rpm": 1270,
+      "speed": 11,
+      "coolant_temp": 43,
+      "load": 88
+    },
+    {
+      "t": 19,
+      "rpm": 1565,
+      "speed": 13,
+      "coolant_temp": 43,
+      "load": 88
+    },
+    {
+      "t": 20,
+      "rpm": 1049,
+      "speed": 16,
+      "coolant_temp": 43,
+      "load": 88
+    },
+    {
+      "t": 21,
+      "rpm": 1213,
+      "speed": 19,
+      "coolant_temp": 43,
+      "load": 88
+    },
+    {
+      "t": 22,
+      "rpm": 1410,
+      "speed": 22,
+      "coolant_temp": 43,
+      "load": 88
+    },
+    {
+      "t": 23,
+      "rpm": 1570,
+      "speed": 24,
+      "coolant_temp": 43,
+      "load": 88
+    },
+    {
+      "t": 24,
+      "rpm": 1744,
+      "speed": 27,
+      "coolant_temp": 44,
+      "load": 88
+    },
+    {
+      "t": 25,
+      "rpm": 1879,
+      "speed": 29,
+      "coolant_temp": 44,
+      "load": 87
+    },
+    {
+      "t": 26,
+      "rpm": 2063,
+      "speed": 32,
+      "coolant_temp": 44,
+      "load": 76
+    },
+    {
+      "t": 27,
+      "rpm": 1410,
+      "speed": 34,
+      "coolant_temp": 44,
+      "load": 75
+    },
+    {
+      "t": 28,
+      "rpm": 1528,
+      "speed": 37,
+      "coolant_temp": 44,
+      "load": 69
+    },
+    {
+      "t": 29,
+      "rpm": 1603,
+      "speed": 39,
+      "coolant_temp": 44,
+      "load": 66
+    },
+    {
+      "t": 30,
+      "rpm": 1658,
+      "speed": 40,
+      "coolant_temp": 44,
+      "load": 60
+    },
+    {
+      "t": 31,
+      "rpm": 1721,
+      "speed": 41,
+      "coolant_temp": 44,
+      "load": 53
+    },
+    {
+      "t": 32,
+      "rpm": 1768,
+      "speed": 42,
+      "coolant_temp": 45,
+      "load": 49
+    },
+    {
+      "t": 33,
+      "rpm": 1793,
+      "speed": 43,
+      "coolant_temp": 45,
+      "load": 51
+    },
+    {
+      "t": 34,
+      "rpm": 1838,
+      "speed": 44,
+      "coolant_temp": 45,
+      "load": 46
+    },
+    {
+      "t": 35,
+      "rpm": 1856,
+      "speed": 45,
+      "coolant_temp": 45,
+      "load": 47
+    },
+    {
+      "t": 36,
+      "rpm": 1909,
+      "speed": 45,
+      "coolant_temp": 45,
+      "load": 44
+    },
+    {
+      "t": 37,
+      "rpm": 1912,
+      "speed": 46,
+      "coolant_temp": 45,
+      "load": 43
+    },
+    {
+      "t": 38,
+      "rpm": 1944,
+      "speed": 46,
+      "coolant_temp": 45,
+      "load": 42
+    },
+    {
+      "t": 39,
+      "rpm": 1945,
+      "speed": 47,
+      "coolant_temp": 45,
+      "load": 39
+    },
+    {
+      "t": 40,
+      "rpm": 1969,
+      "speed": 47,
+      "coolant_temp": 45,
+      "load": 42
+    },
+    {
+      "t": 41,
+      "rpm": 1962,
+      "speed": 47,
+      "coolant_temp": 45,
+      "load": 42
+    },
+    {
+      "t": 42,
+      "rpm": 1953,
+      "speed": 47,
+      "coolant_temp": 45,
+      "load": 43
+    },
+    {
+      "t": 43,
+      "rpm": 1982,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 40
+    },
+    {
+      "t": 44,
+      "rpm": 1996,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 44
+    },
+    {
+      "t": 45,
+      "rpm": 1983,
+      "speed": 47,
+      "coolant_temp": 46,
+      "load": 44
+    },
+    {
+      "t": 46,
+      "rpm": 1997,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 39
+    },
+    {
+      "t": 47,
+      "rpm": 1975,
+      "speed": 47,
+      "coolant_temp": 46,
+      "load": 42
+    },
+    {
+      "t": 48,
+      "rpm": 1987,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 40
+    },
+    {
+      "t": 49,
+      "rpm": 1993,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 40
+    },
+    {
+      "t": 50,
+      "rpm": 1989,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 42
+    },
+    {
+      "t": 51,
+      "rpm": 1978,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 41
+    },
+    {
+      "t": 52,
+      "rpm": 1991,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 40
+    },
+    {
+      "t": 53,
+      "rpm": 2006,
+      "speed": 48,
+      "coolant_temp": 46,
+      "load": 41
+    },
+    {
+      "t": 54,
+      "rpm": 1980,
+      "speed": 48,
+      "coolant_temp": 47,
+      "load": 39
+    },
+    {
+      "t": 55,
+      "rpm": 1988,
+      "speed": 48,
+      "coolant_temp": 47,
+      "load": 44
+    },
+    {
+      "t": 56,
+      "rpm": 1982,
+      "speed": 47,
+      "coolant_temp": 47,
+      "load": 43
+    },
+    {
+      "t": 57,
+      "rpm": 1950,
+      "speed": 47,
+      "coolant_temp": 47,
+      "load": 43
+    },
+    {
+      "t": 58,
+      "rpm": 1994,
+      "speed": 48,
+      "coolant_temp": 47,
+      "load": 44
+    },
+    {
+      "t": 59,
+      "rpm": 1985,
+      "speed": 47,
+      "coolant_temp": 47,
+      "load": 39
+    },
+    {
+      "t": 60,
+      "rpm": 1750,
+      "speed": 42,
+      "coolant_temp": 47,
+      "load": 8
+    },
+    {
+      "t": 61,
+      "rpm": 1558,
+      "speed": 37,
+      "coolant_temp": 47,
+      "load": 11
+    },
+    {
+      "t": 62,
+      "rpm": 1367,
+      "speed": 32,
+      "coolant_temp": 47,
+      "load": 5
+    },
+    {
+      "t": 63,
+      "rpm": 1778,
+      "speed": 27,
+      "coolant_temp": 47,
+      "load": 11
+    },
+    {
+      "t": 64,
+      "rpm": 1426,
+      "speed": 22,
+      "coolant_temp": 47,
+      "load": 5
+    },
+    {
+      "t": 65,
+      "rpm": 1117,
+      "speed": 17,
+      "coolant_temp": 47,
+      "load": 8
+    },
+    {
+      "t": 66,
+      "rpm": 1464,
+      "speed": 13,
+      "coolant_temp": 47,
+      "load": 9
+    },
+    {
+      "t": 67,
+      "rpm": 1046,
+      "speed": 9,
+      "coolant_temp": 47,
+      "load": 8
+    },
+    {
+      "t": 68,
+      "rpm": 902,
+      "speed": 7,
+      "coolant_temp": 47,
+      "load": 7
+    },
+    {
+      "t": 69,
+      "rpm": 903,
+      "speed": 5,
+      "coolant_temp": 47,
+      "load": 6
+    },
+    {
+      "t": 70,
+      "rpm": 900,
+      "speed": 0,
+      "coolant_temp": 47,
+      "load": 16
+    },
+    {
+      "t": 71,
+      "rpm": 902,
+      "speed": 0,
+      "coolant_temp": 47,
+      "load": 18
+    },
+    {
+      "t": 72,
+      "rpm": 901,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 17
+    },
+    {
+      "t": 73,
+      "rpm": 896,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 16
+    },
+    {
+      "t": 74,
+      "rpm": 907,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 18
+    },
+    {
+      "t": 75,
+      "rpm": 906,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 18
+    },
+    {
+      "t": 76,
+      "rpm": 905,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 16
+    },
+    {
+      "t": 77,
+      "rpm": 902,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 19
+    },
+    {
+      "t": 78,
+      "rpm": 901,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 17
+    },
+    {
+      "t": 79,
+      "rpm": 897,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 18
+    },
+    {
+      "t": 80,
+      "rpm": 902,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 17
+    },
+    {
+      "t": 81,
+      "rpm": 899,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 17
+    },
+    {
+      "t": 82,
+      "rpm": 900,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 16
+    },
+    {
+      "t": 83,
+      "rpm": 899,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 17
+    },
+    {
+      "t": 84,
+      "rpm": 909,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 18
+    },
+    {
+      "t": 85,
+      "rpm": 907,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 18
+    },
+    {
+      "t": 86,
+      "rpm": 899,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 16
+    },
+    {
+      "t": 87,
+      "rpm": 897,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 17
+    },
+    {
+      "t": 88,
+      "rpm": 901,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 18
+    },
+    {
+      "t": 89,
+      "rpm": 902,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 19
+    },
+    {
+      "t": 90,
+      "rpm": 897,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 16
+    },
+    {
+      "t": 91,
+      "rpm": 897,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 17
+    },
+    {
+      "t": 92,
+      "rpm": 907,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 19
+    },
+    {
+      "t": 93,
+      "rpm": 899,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 18
+    },
+    {
+      "t": 94,
+      "rpm": 906,
+      "speed": 0,
+      "coolant_temp": 48,
+      "load": 19
+    },
+    {
+      "t": 95,
+      "rpm": 901,
+      "speed": 3,
+      "coolant_temp": 48,
+      "load": 88
+    },
+    {
+      "t": 96,
+      "rpm": 899,
+      "speed": 5,
+      "coolant_temp": 48,
+      "load": 88
+    },
+    {
+      "t": 97,
+      "rpm": 914,
+      "speed": 8,
+      "coolant_temp": 48,
+      "load": 88
+    },
+    {
+      "t": 98,
+      "rpm": 1213,
+      "speed": 10,
+      "coolant_temp": 48,
+      "load": 88
+    },
+    {
+      "t": 99,
+      "rpm": 1538,
+      "speed": 13,
+      "coolant_temp": 48,
+      "load": 88
+    },
+    {
+      "t": 100,
+      "rpm": 1817,
+      "speed": 15,
+      "coolant_temp": 49,
+      "load": 88
+    },
+    {
+      "t": 101,
+      "rpm": 1155,
+      "speed": 18,
+      "coolant_temp": 49,
+      "load": 88
+    },
+    {
+      "t": 102,
+      "rpm": 1339,
+      "speed": 21,
+      "coolant_temp": 49,
+      "load": 88
+    },
+    {
+      "t": 103,
+      "rpm": 1493,
+      "speed": 23,
+      "coolant_temp": 49,
+      "load": 88
+    },
+    {
+      "t": 104,
+      "rpm": 1661,
+      "speed": 26,
+      "coolant_temp": 49,
+      "load": 88
+    },
+    {
+      "t": 105,
+      "rpm": 1856,
+      "speed": 29,
+      "coolant_temp": 49,
+      "load": 88
+    },
+    {
+      "t": 106,
+      "rpm": 2005,
+      "speed": 31,
+      "coolant_temp": 49,
+      "load": 88
+    },
+    {
+      "t": 107,
+      "rpm": 1427,
+      "speed": 34,
+      "coolant_temp": 50,
+      "load": 88
+    },
+    {
+      "t": 108,
+      "rpm": 1516,
+      "speed": 37,
+      "coolant_temp": 50,
+      "load": 88
+    },
+    {
+      "t": 109,
+      "rpm": 1623,
+      "speed": 39,
+      "coolant_temp": 50,
+      "load": 88
+    },
+    {
+      "t": 110,
+      "rpm": 1741,
+      "speed": 42,
+      "coolant_temp": 50,
+      "load": 88
+    },
+    {
+      "t": 111,
+      "rpm": 1847,
+      "speed": 44,
+      "coolant_temp": 50,
+      "load": 88
+    },
+    {
+      "t": 112,
+      "rpm": 1967,
+      "speed": 47,
+      "coolant_temp": 50,
+      "load": 88
+    },
+    {
+      "t": 113,
+      "rpm": 1526,
+      "speed": 50,
+      "coolant_temp": 50,
+      "load": 88
+    },
+    {
+      "t": 114,
+      "rpm": 1600,
+      "speed": 52,
+      "coolant_temp": 51,
+      "load": 88
+    },
+    {
+      "t": 115,
+      "rpm": 1690,
+      "speed": 55,
+      "coolant_temp": 51,
+      "load": 88
+    },
+    {
+      "t": 116,
+      "rpm": 1772,
+      "speed": 58,
+      "coolant_temp": 51,
+      "load": 85
+    },
+    {
+      "t": 117,
+      "rpm": 1848,
+      "speed": 60,
+      "coolant_temp": 51,
+      "load": 81
+    },
+    {
+      "t": 118,
+      "rpm": 1925,
+      "speed": 63,
+      "coolant_temp": 51,
+      "load": 68
+    },
+    {
+      "t": 119,
+      "rpm": 1982,
+      "speed": 65,
+      "coolant_temp": 51,
+      "load": 71
+    },
+    {
+      "t": 120,
+      "rpm": 2043,
+      "speed": 67,
+      "coolant_temp": 51,
+      "load": 63
+    },
+    {
+      "t": 121,
+      "rpm": 1683,
+      "speed": 68,
+      "coolant_temp": 51,
+      "load": 55
+    },
+    {
+      "t": 122,
+      "rpm": 1696,
+      "speed": 69,
+      "coolant_temp": 52,
+      "load": 56
+    },
+    {
+      "t": 123,
+      "rpm": 1756,
+      "speed": 71,
+      "coolant_temp": 52,
+      "load": 53
+    },
+    {
+      "t": 124,
+      "rpm": 1780,
+      "speed": 71,
+      "coolant_temp": 52,
+      "load": 50
+    },
+    {
+      "t": 125,
+      "rpm": 1771,
+      "speed": 72,
+      "coolant_temp": 52,
+      "load": 47
+    },
+    {
+      "t": 126,
+      "rpm": 1798,
+      "speed": 73,
+      "coolant_temp": 52,
+      "load": 50
+    },
+    {
+      "t": 127,
+      "rpm": 1795,
+      "speed": 73,
+      "coolant_temp": 52,
+      "load": 45
+    },
+    {
+      "t": 128,
+      "rpm": 1820,
+      "speed": 74,
+      "coolant_temp": 52,
+      "load": 47
+    },
+    {
+      "t": 129,
+      "rpm": 1832,
+      "speed": 74,
+      "coolant_temp": 52,
+      "load": 38
+    },
+    {
+      "t": 130,
+      "rpm": 1842,
+      "speed": 75,
+      "coolant_temp": 52,
+      "load": 39
+    },
+    {
+      "t": 131,
+      "rpm": 1838,
+      "speed": 75,
+      "coolant_temp": 52,
+      "load": 54
+    },
+    {
+      "t": 132,
+      "rpm": 1839,
+      "speed": 75,
+      "coolant_temp": 53,
+      "load": 51
+    },
+    {
+      "t": 133,
+      "rpm": 1867,
+      "speed": 75,
+      "coolant_temp": 53,
+      "load": 54
+    },
+    {
+      "t": 134,
+      "rpm": 1845,
+      "speed": 75,
+      "coolant_temp": 53,
+      "load": 51
+    },
+    {
+      "t": 135,
+      "rpm": 1857,
+      "speed": 76,
+      "coolant_temp": 53,
+      "load": 52
+    },
+    {
+      "t": 136,
+      "rpm": 1885,
+      "speed": 76,
+      "coolant_temp": 53,
+      "load": 50
+    },
+    {
+      "t": 137,
+      "rpm": 1888,
+      "speed": 76,
+      "coolant_temp": 53,
+      "load": 52
+    },
+    {
+      "t": 138,
+      "rpm": 1882,
+      "speed": 76,
+      "coolant_temp": 53,
+      "load": 54
+    },
+    {
+      "t": 139,
+      "rpm": 1887,
+      "speed": 76,
+      "coolant_temp": 53,
+      "load": 49
+    },
+    {
+      "t": 140,
+      "rpm": 1879,
+      "speed": 76,
+      "coolant_temp": 53,
+      "load": 54
+    },
+    {
+      "t": 141,
+      "rpm": 1849,
+      "speed": 75,
+      "coolant_temp": 54,
+      "load": 52
+    },
+    {
+      "t": 142,
+      "rpm": 1876,
+      "speed": 75,
+      "coolant_temp": 54,
+      "load": 52
+    },
+    {
+      "t": 143,
+      "rpm": 1858,
+      "speed": 75,
+      "coolant_temp": 54,
+      "load": 49
+    },
+    {
+      "t": 144,
+      "rpm": 1854,
+      "speed": 75,
+      "coolant_temp": 54,
+      "load": 50
+    },
+    {
+      "t": 145,
+      "rpm": 1856,
+      "speed": 76,
+      "coolant_temp": 54,
+      "load": 54
+    },
+    {
+      "t": 146,
+      "rpm": 1887,
+      "speed": 76,
+      "coolant_temp": 54,
+      "load": 52
+    },
+    {
+      "t": 147,
+      "rpm": 1871,
+      "speed": 76,
+      "coolant_temp": 54,
+      "load": 51
+    },
+    {
+      "t": 148,
+      "rpm": 1874,
+      "speed": 76,
+      "coolant_temp": 54,
+      "load": 54
+    },
+    {
+      "t": 149,
+      "rpm": 1854,
+      "speed": 76,
+      "coolant_temp": 54,
+      "load": 53
+    },
+    {
+      "t": 150,
+      "rpm": 1870,
+      "speed": 76,
+      "coolant_temp": 54,
+      "load": 52
+    },
+    {
+      "t": 151,
+      "rpm": 1886,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 50
+    },
+    {
+      "t": 152,
+      "rpm": 1858,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 54
+    },
+    {
+      "t": 153,
+      "rpm": 1874,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 51
+    },
+    {
+      "t": 154,
+      "rpm": 1882,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 50
+    },
+    {
+      "t": 155,
+      "rpm": 1877,
+      "speed": 75,
+      "coolant_temp": 55,
+      "load": 53
+    },
+    {
+      "t": 156,
+      "rpm": 1879,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 53
+    },
+    {
+      "t": 157,
+      "rpm": 1892,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 54
+    },
+    {
+      "t": 158,
+      "rpm": 1868,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 52
+    },
+    {
+      "t": 159,
+      "rpm": 1860,
+      "speed": 76,
+      "coolant_temp": 55,
+      "load": 54
+    },
+    {
+      "t": 160,
+      "rpm": 1848,
+      "speed": 75,
+      "coolant_temp": 55,
+      "load": 54
+    },
+    {
+      "t": 161,
+      "rpm": 1859,
+      "speed": 76,
+      "coolant_temp": 56,
+      "load": 52
+    },
+    {
+      "t": 162,
+      "rpm": 1849,
+      "speed": 76,
+      "coolant_temp": 56,
+      "load": 53
+    },
+    {
+      "t": 163,
+      "rpm": 1852,
+      "speed": 76,
+      "coolant_temp": 56,
+      "load": 54
+    },
+    {
+      "t": 164,
+      "rpm": 1869,
+      "speed": 76,
+      "coolant_temp": 56,
+      "load": 49
+    },
+    {
+      "t": 165,
+      "rpm": 1869,
+      "speed": 76,
+      "coolant_temp": 56,
+      "load": 51
+    },
+    {
+      "t": 166,
+      "rpm": 1879,
+      "speed": 76,
+      "coolant_temp": 56,
+      "load": 52
+    },
+    {
+      "t": 167,
+      "rpm": 1846,
+      "speed": 75,
+      "coolant_temp": 56,
+      "load": 49
+    },
+    {
+      "t": 168,
+      "rpm": 1848,
+      "speed": 76,
+      "coolant_temp": 56,
+      "load": 53
+    },
+    {
+      "t": 169,
+      "rpm": 1858,
+      "speed": 75,
+      "coolant_temp": 56,
+      "load": 50
+    },
+    {
+      "t": 170,
+      "rpm": 1871,
+      "speed": 75,
+      "coolant_temp": 56,
+      "load": 53
+    },
+    {
+      "t": 171,
+      "rpm": 1883,
+      "speed": 76,
+      "coolant_temp": 57,
+      "load": 54
+    },
+    {
+      "t": 172,
+      "rpm": 1886,
+      "speed": 76,
+      "coolant_temp": 57,
+      "load": 54
+    },
+    {
+      "t": 173,
+      "rpm": 1860,
+      "speed": 76,
+      "coolant_temp": 57,
+      "load": 50
+    },
+    {
+      "t": 174,
+      "rpm": 1872,
+      "speed": 76,
+      "coolant_temp": 57,
+      "load": 51
+    },
+    {
+      "t": 175,
+      "rpm": 1871,
+      "speed": 76,
+      "coolant_temp": 57,
+      "load": 54
+    },
+    {
+      "t": 176,
+      "rpm": 1880,
+      "speed": 76,
+      "coolant_temp": 57,
+      "load": 52
+    },
+    {
+      "t": 177,
+      "rpm": 1887,
+      "speed": 76,
+      "coolant_temp": 57,
+      "load": 51
+    },
+    {
+      "t": 178,
+      "rpm": 1891,
+      "speed": 77,
+      "coolant_temp": 57,
+      "load": 50
+    },
+    {
+      "t": 179,
+      "rpm": 1880,
+      "speed": 77,
+      "coolant_temp": 57,
+      "load": 52
+    },
+    {
+      "t": 180,
+      "rpm": 1870,
+      "speed": 76,
+      "coolant_temp": 58,
+      "load": 50
+    },
+    {
+      "t": 181,
+      "rpm": 1898,
+      "speed": 77,
+      "coolant_temp": 58,
+      "load": 55
+    },
+    {
+      "t": 182,
+      "rpm": 1899,
+      "speed": 76,
+      "coolant_temp": 58,
+      "load": 55
+    },
+    {
+      "t": 183,
+      "rpm": 1869,
+      "speed": 76,
+      "coolant_temp": 58,
+      "load": 53
+    },
+    {
+      "t": 184,
+      "rpm": 1863,
+      "speed": 76,
+      "coolant_temp": 58,
+      "load": 55
+    },
+    {
+      "t": 185,
+      "rpm": 1885,
+      "speed": 76,
+      "coolant_temp": 58,
+      "load": 54
+    },
+    {
+      "t": 186,
+      "rpm": 1888,
+      "speed": 76,
+      "coolant_temp": 58,
+      "load": 54
+    },
+    {
+      "t": 187,
+      "rpm": 1872,
+      "speed": 76,
+      "coolant_temp": 58,
+      "load": 52
+    },
+    {
+      "t": 188,
+      "rpm": 1879,
+      "speed": 75,
+      "coolant_temp": 58,
+      "load": 53
+    },
+    {
+      "t": 189,
+      "rpm": 1877,
+      "speed": 75,
+      "coolant_temp": 58,
+      "load": 51
+    },
+    {
+      "t": 190,
+      "rpm": 1845,
+      "speed": 75,
+      "coolant_temp": 59,
+      "load": 55
+    },
+    {
+      "t": 191,
+      "rpm": 1881,
+      "speed": 76,
+      "coolant_temp": 59,
+      "load": 54
+    },
+    {
+      "t": 192,
+      "rpm": 1873,
+      "speed": 76,
+      "coolant_temp": 59,
+      "load": 53
+    },
+    {
+      "t": 193,
+      "rpm": 1866,
+      "speed": 75,
+      "coolant_temp": 59,
+      "load": 54
+    },
+    {
+      "t": 194,
+      "rpm": 1853,
+      "speed": 75,
+      "coolant_temp": 59,
+      "load": 51
+    },
+    {
+      "t": 195,
+      "rpm": 1862,
+      "speed": 76,
+      "coolant_temp": 59,
+      "load": 55
+    },
+    {
+      "t": 196,
+      "rpm": 1856,
+      "speed": 76,
+      "coolant_temp": 59,
+      "load": 49
+    },
+    {
+      "t": 197,
+      "rpm": 1861,
+      "speed": 76,
+      "coolant_temp": 59,
+      "load": 50
+    },
+    {
+      "t": 198,
+      "rpm": 1871,
+      "speed": 76,
+      "coolant_temp": 59,
+      "load": 54
+    },
+    {
+      "t": 199,
+      "rpm": 1866,
+      "speed": 76,
+      "coolant_temp": 60,
+      "load": 53
+    },
+    {
+      "t": 200,
+      "rpm": 1880,
+      "speed": 76,
+      "coolant_temp": 60,
+      "load": 55
+    },
+    {
+      "t": 201,
+      "rpm": 1883,
+      "speed": 76,
+      "coolant_temp": 60,
+      "load": 52
+    },
+    {
+      "t": 202,
+      "rpm": 1860,
+      "speed": 76,
+      "coolant_temp": 60,
+      "load": 54
+    },
+    {
+      "t": 203,
+      "rpm": 1875,
+      "speed": 75,
+      "coolant_temp": 60,
+      "load": 52
+    },
+    {
+      "t": 204,
+      "rpm": 1846,
+      "speed": 75,
+      "coolant_temp": 60,
+      "load": 52
+    },
+    {
+      "t": 205,
+      "rpm": 1872,
+      "speed": 75,
+      "coolant_temp": 60,
+      "load": 52
+    },
+    {
+      "t": 206,
+      "rpm": 1859,
+      "speed": 76,
+      "coolant_temp": 60,
+      "load": 52
+    },
+    {
+      "t": 207,
+      "rpm": 1849,
+      "speed": 75,
+      "coolant_temp": 60,
+      "load": 54
+    },
+    {
+      "t": 208,
+      "rpm": 1879,
+      "speed": 76,
+      "coolant_temp": 60,
+      "load": 52
+    },
+    {
+      "t": 209,
+      "rpm": 1852,
+      "speed": 75,
+      "coolant_temp": 61,
+      "load": 51
+    },
+    {
+      "t": 210,
+      "rpm": 1726,
+      "speed": 70,
+      "coolant_temp": 61,
+      "load": 7
+    },
+    {
+      "t": 211,
+      "rpm": 2003,
+      "speed": 65,
+      "coolant_temp": 61,
+      "load": 5
+    },
+    {
+      "t": 212,
+      "rpm": 1864,
+      "speed": 60,
+      "coolant_temp": 61,
+      "load": 9
+    },
+    {
+      "t": 213,
+      "rpm": 1689,
+      "speed": 55,
+      "coolant_temp": 61,
+      "load": 11
+    },
+    {
+      "t": 214,
+      "rpm": 1555,
+      "speed": 50,
+      "coolant_temp": 61,
+      "load": 5
+    },
+    {
+      "t": 215,
+      "rpm": 1922,
+      "speed": 46,
+      "coolant_temp": 61,
+      "load": 6
+    },
+    {
+      "t": 216,
+      "rpm": 1800,
+      "speed": 43,
+      "coolant_temp": 61,
+      "load": 10
+    },
+    {
+      "t": 217,
+      "rpm": 1683,
+      "speed": 41,
+      "coolant_temp": 61,
+      "load": 11
+    },
+    {
+      "t": 218,
+      "rpm": 1631,
+      "speed": 39,
+      "coolant_temp": 61,
+      "load": 5
+    },
+    {
+      "t": 219,
+      "rpm": 1556,
+      "speed": 38,
+      "coolant_temp": 61,
+      "load": 9
+    },
+    {
+      "t": 220,
+      "rpm": 1549,
+      "speed": 37,
+      "coolant_temp": 61,
+      "load": 10
+    },
+    {
+      "t": 221,
+      "rpm": 1529,
+      "speed": 36,
+      "coolant_temp": 61,
+      "load": 11
+    },
+    {
+      "t": 222,
+      "rpm": 1501,
+      "speed": 36,
+      "coolant_temp": 61,
+      "load": 40
+    },
+    {
+      "t": 223,
+      "rpm": 1464,
+      "speed": 36,
+      "coolant_temp": 61,
+      "load": 41
+    },
+    {
+      "t": 224,
+      "rpm": 1487,
+      "speed": 35,
+      "coolant_temp": 61,
+      "load": 39
+    },
+    {
+      "t": 225,
+      "rpm": 1455,
+      "speed": 35,
+      "coolant_temp": 61,
+      "load": 40
+    },
+    {
+      "t": 226,
+      "rpm": 1467,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 40
+    },
+    {
+      "t": 227,
+      "rpm": 1451,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 40
+    },
+    {
+      "t": 228,
+      "rpm": 1474,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 39
+    },
+    {
+      "t": 229,
+      "rpm": 1438,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 36
+    },
+    {
+      "t": 230,
+      "rpm": 1476,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 36
+    },
+    {
+      "t": 231,
+      "rpm": 1474,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 39
+    },
+    {
+      "t": 232,
+      "rpm": 1467,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 38
+    },
+    {
+      "t": 233,
+      "rpm": 1449,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 36
+    },
+    {
+      "t": 234,
+      "rpm": 1489,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 39
+    },
+    {
+      "t": 235,
+      "rpm": 1493,
+      "speed": 36,
+      "coolant_temp": 62,
+      "load": 39
+    },
+    {
+      "t": 236,
+      "rpm": 1463,
+      "speed": 35,
+      "coolant_temp": 62,
+      "load": 37
+    },
+    {
+      "t": 237,
+      "rpm": 1481,
+      "speed": 35,
+      "coolant_temp": 63,
+      "load": 40
+    },
+    {
+      "t": 238,
+      "rpm": 1479,
+      "speed": 35,
+      "coolant_temp": 63,
+      "load": 37
+    },
+    {
+      "t": 239,
+      "rpm": 1491,
+      "speed": 36,
+      "coolant_temp": 63,
+      "load": 36
+    },
+    {
+      "t": 240,
+      "rpm": 1462,
+      "speed": 35,
+      "coolant_temp": 63,
+      "load": 37
+    },
+    {
+      "t": 241,
+      "rpm": 1483,
+      "speed": 36,
+      "coolant_temp": 63,
+      "load": 35
+    },
+    {
+      "t": 242,
+      "rpm": 1480,
+      "speed": 35,
+      "coolant_temp": 63,
+      "load": 36
+    },
+    {
+      "t": 243,
+      "rpm": 1475,
+      "speed": 36,
+      "coolant_temp": 63,
+      "load": 37
+    },
+    {
+      "t": 244,
+      "rpm": 1478,
+      "speed": 36,
+      "coolant_temp": 63,
+      "load": 39
+    },
+    {
+      "t": 245,
+      "rpm": 1457,
+      "speed": 35,
+      "coolant_temp": 63,
+      "load": 40
+    },
+    {
+      "t": 246,
+      "rpm": 1470,
+      "speed": 36,
+      "coolant_temp": 63,
+      "load": 38
+    },
+    {
+      "t": 247,
+      "rpm": 1473,
+      "speed": 35,
+      "coolant_temp": 63,
+      "load": 35
+    },
+    {
+      "t": 248,
+      "rpm": 1474,
+      "speed": 36,
+      "coolant_temp": 63,
+      "load": 38
+    },
+    {
+      "t": 249,
+      "rpm": 1470,
+      "speed": 35,
+      "coolant_temp": 64,
+      "load": 35
+    },
+    {
+      "t": 250,
+      "rpm": 1573,
+      "speed": 38,
+      "coolant_temp": 64,
+      "load": 74
+    },
+    {
+      "t": 251,
+      "rpm": 1681,
+      "speed": 40,
+      "coolant_temp": 64,
+      "load": 70
+    },
+    {
+      "t": 252,
+      "rpm": 1772,
+      "speed": 42,
+      "coolant_temp": 64,
+      "load": 62
+    },
+    {
+      "t": 253,
+      "rpm": 1828,
+      "speed": 44,
+      "coolant_temp": 64,
+      "load": 62
+    },
+    {
+      "t": 254,
+      "rpm": 1874,
+      "speed": 45,
+      "coolant_temp": 64,
+      "load": 54
+    },
+    {
+      "t": 255,
+      "rpm": 1935,
+      "speed": 46,
+      "coolant_temp": 64,
+      "load": 54
+    },
+    {
+      "t": 256,
+      "rpm": 1962,
+      "speed": 47,
+      "coolant_temp": 64,
+      "load": 53
+    },
+    {
+      "t": 257,
+      "rpm": 1466,
+      "speed": 48,
+      "coolant_temp": 64,
+      "load": 45
+    },
+    {
+      "t": 258,
+      "rpm": 1489,
+      "speed": 49,
+      "coolant_temp": 64,
+      "load": 48
+    },
+    {
+      "t": 259,
+      "rpm": 1503,
+      "speed": 49,
+      "coolant_temp": 65,
+      "load": 42
+    },
+    {
+      "t": 260,
+      "rpm": 1529,
+      "speed": 50,
+      "coolant_temp": 65,
+      "load": 44
+    },
+    {
+      "t": 261,
+      "rpm": 1520,
+      "speed": 50,
+      "coolant_temp": 65,
+      "load": 40
+    },
+    {
+      "t": 262,
+      "rpm": 1553,
+      "speed": 50,
+      "coolant_temp": 65,
+      "load": 41
+    },
+    {
+      "t": 263,
+      "rpm": 1542,
+      "speed": 51,
+      "coolant_temp": 65,
+      "load": 41
+    },
+    {
+      "t": 264,
+      "rpm": 1560,
+      "speed": 51,
+      "coolant_temp": 65,
+      "load": 41
+    },
+    {
+      "t": 265,
+      "rpm": 1572,
+      "speed": 51,
+      "coolant_temp": 65,
+      "load": 43
+    },
+    {
+      "t": 266,
+      "rpm": 1592,
+      "speed": 51,
+      "coolant_temp": 65,
+      "load": 42
+    },
+    {
+      "t": 267,
+      "rpm": 1577,
+      "speed": 52,
+      "coolant_temp": 65,
+      "load": 45
+    },
+    {
+      "t": 268,
+      "rpm": 1608,
+      "speed": 52,
+      "coolant_temp": 65,
+      "load": 42
+    },
+    {
+      "t": 269,
+      "rpm": 1586,
+      "speed": 52,
+      "coolant_temp": 65,
+      "load": 44
+    },
+    {
+      "t": 270,
+      "rpm": 1569,
+      "speed": 51,
+      "coolant_temp": 66,
+      "load": 44
+    },
+    {
+      "t": 271,
+      "rpm": 1582,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 44
+    },
+    {
+      "t": 272,
+      "rpm": 1594,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 41
+    },
+    {
+      "t": 273,
+      "rpm": 1600,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 43
+    },
+    {
+      "t": 274,
+      "rpm": 1592,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 42
+    },
+    {
+      "t": 275,
+      "rpm": 1603,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 42
+    },
+    {
+      "t": 276,
+      "rpm": 1608,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 42
+    },
+    {
+      "t": 277,
+      "rpm": 1602,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 42
+    },
+    {
+      "t": 278,
+      "rpm": 1597,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 45
+    },
+    {
+      "t": 279,
+      "rpm": 1608,
+      "speed": 52,
+      "coolant_temp": 66,
+      "load": 44
+    },
+    {
+      "t": 280,
+      "rpm": 1603,
+      "speed": 52,
+      "coolant_temp": 67,
+      "load": 45
+    },
+    {
+      "t": 281,
+      "rpm": 1585,
+      "speed": 52,
+      "coolant_temp": 67,
+      "load": 41
+    },
+    {
+      "t": 282,
+      "rpm": 1593,
+      "speed": 52,
+      "coolant_temp": 67,
+      "load": 42
+    },
+    {
+      "t": 283,
+      "rpm": 1592,
+      "speed": 51,
+      "coolant_temp": 67,
+      "load": 41
+    },
+    {
+      "t": 284,
+      "rpm": 1596,
+      "speed": 52,
+      "coolant_temp": 67,
+      "load": 44
+    },
+    {
+      "t": 285,
+      "rpm": 1939,
+      "speed": 47,
+      "coolant_temp": 67,
+      "load": 6
+    },
+    {
+      "t": 286,
+      "rpm": 1747,
+      "speed": 42,
+      "coolant_temp": 67,
+      "load": 11
+    },
+    {
+      "t": 287,
+      "rpm": 1522,
+      "speed": 37,
+      "coolant_temp": 67,
+      "load": 8
+    },
+    {
+      "t": 288,
+      "rpm": 2035,
+      "speed": 32,
+      "coolant_temp": 67,
+      "load": 9
+    },
+    {
+      "t": 289,
+      "rpm": 1736,
+      "speed": 27,
+      "coolant_temp": 67,
+      "load": 5
+    },
+    {
+      "t": 290,
+      "rpm": 1392,
+      "speed": 22,
+      "coolant_temp": 67,
+      "load": 7
+    },
+    {
+      "t": 291,
+      "rpm": 1087,
+      "speed": 17,
+      "coolant_temp": 67,
+      "load": 10
+    },
+    {
+      "t": 292,
+      "rpm": 1444,
+      "speed": 12,
+      "coolant_temp": 67,
+      "load": 6
+    },
+    {
+      "t": 293,
+      "rpm": 1005,
+      "speed": 9,
+      "coolant_temp": 67,
+      "load": 11
+    },
+    {
+      "t": 294,
+      "rpm": 898,
+      "speed": 6,
+      "coolant_temp": 67,
+      "load": 7
+    },
+    {
+      "t": 295,
+      "rpm": 898,
+      "speed": 4,
+      "coolant_temp": 67,
+      "load": 6
+    },
+    {
+      "t": 296,
+      "rpm": 910,
+      "speed": 0,
+      "coolant_temp": 67,
+      "load": 18
+    },
+    {
+      "t": 297,
+      "rpm": 910,
+      "speed": 0,
+      "coolant_temp": 67,
+      "load": 17
+    },
+    {
+      "t": 298,
+      "rpm": 908,
+      "speed": 0,
+      "coolant_temp": 67,
+      "load": 19
+    },
+    {
+      "t": 299,
+      "rpm": 899,
+      "speed": 0,
+      "coolant_temp": 67,
+      "load": 17
+    }
+  ]
+}
