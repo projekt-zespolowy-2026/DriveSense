@@ -26,6 +26,7 @@ Aplikacja webowa udostępnia funkcje dla 3 ról użytkowników, a moduł AI anal
 **Rozszerzenia:**
 
 - Kasowanie kodów błędów DTC z poziomu panelu mechanika (polecenie zwrotne dla ESP32 przy kolejnej synchronizacji).
+- Automatyczna identyfikacja pojazdu po VIN: jednorazowy odczyt numeru VIN z magistrali CAN/OBD (Mode 09 PID 02) przy włączeniu zapłonu i automatyczne rozpoznawanie marki/modelu na backendzie.
 - Generowanie raportu PDF z podsumowaniem stanu pojazdu (np. przed zakupem lub przeglądem).
 - Powiadomienia e-mail przy wykryciu poważnej usterki (np. przegrzewanie silnika).
 - Obsługa logów z zewnętrznych programów diagnostycznych (np. import plików CSV z VCDS).
@@ -76,7 +77,8 @@ Wspólny format danych między modułem ESP32 (oraz importerem plików z karty S
 
 ```json
 {
-  "device_id": "ESP32-DEV-01",
+  "device_id": "ESP32",
+  "vin": "WVGZZZ1TZ6WXXXXXX",
   "start_time": "2026-10-20T10:00:00Z",
   "end_time": "2026-10-20T10:25:00Z",
   "dtc_codes": ["P0115"],
@@ -87,6 +89,10 @@ Wspólny format danych między modułem ESP32 (oraz importerem plików z karty S
   ]
 }
 ```
+
+---
+
+*Pole `"vin"` jest opcjonalne (pozwala backendowi na automatyczne przypisanie trasy do auta lub utworzenie profilu).*
 
 ---
 
