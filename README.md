@@ -6,9 +6,9 @@
 
 System służy do monitorowania parametrów jazdy, diagnostyki usterek silnika (kody DTC) oraz oceny stanu technicznego pojazdu.
 
-Urządzenie pokładowe oparte na ESP32 odczytuje parametry z magistrali pojazdu (OBD-II/CAN) i zapisuje je lokalnie na karcie micro-SD lub w pamięci wewnętrznej (architektura *Store & Forward*). W przypadku wykrycia błędu DTC zapala się fizyczna, czerwona dioda ostrzegawcza. Po zakończeniu trasy i połączeniu z siecią Wi-Fi (np. domową lub z telefonu) ESP32 przesyła zebrany pakiet danych na backend. Dane z karty micro-SD można też zaimportować ręcznie w aplikacji bezpośrednio z pliku.
+Urządzenie pokładowe oparte na ESP32 odczytuje parametry z magistrali pojazdu (OBD-II/CAN) i zapisuje je lokalnie na karcie micro-SD lub w pamięci wewnętrznej (architektura _Store & Forward_). W przypadku wykrycia błędu DTC zapala się fizyczna, czerwona dioda ostrzegawcza. Po zakończeniu trasy i połączeniu z siecią Wi-Fi (np. domową lub z telefonu) ESP32 przesyła zebrany pakiet danych na backend. Dane z karty micro-SD można też zaimportować ręcznie w aplikacji bezpośrednio z pliku.
 
-Aplikacja webowa udostępnia funkcje dla 3 ról użytkowników, a moduł AI analizuje przesłaną trasę, wyliczając wskaźnik kondycji pojazdu (*Health Score*) oraz wskazując potencjalne anomalie w pracy silnika.
+Aplikacja webowa udostępnia funkcje dla 3 ról użytkowników, a moduł AI analizuje przesłaną trasę, wyliczając wskaźnik kondycji pojazdu (_Health Score_) oraz wskazując potencjalne anomalie w pracy silnika.
 
 **MVP:**
 
@@ -36,7 +36,7 @@ Aplikacja webowa udostępnia funkcje dla 3 ról użytkowników, a moduł AI anal
 ## 2. Wymagania niefunkcjonalne
 
 - **Niezawodność transmisji (Store & Forward):** brak zależności od zasięgu komórkowego w trakcie jazdy. Dane są zapisywane lokalnie na karcie micro-SD / w pamięci Flash i wysyłane dopiero po uzyskaniu połączenia Wi-Fi lub importowane ręcznie z pliku.
-- **Bezpieczeństwo pojazdu:** praca kontrolera CAN w trybie pasywnym (*Listen-Only*) lub wykonywanie wyłącznie standardowych zapytań diagnostycznych OBD-II (SAE J1979), co wyklucza zakłócenie pracy sterowników w samochodzie.
+- **Bezpieczeństwo pojazdu:** praca kontrolera CAN w trybie pasywnym (_Listen-Only_) lub wykonywanie wyłącznie standardowych zapytań diagnostycznych OBD-II (SAE J1979), co wyklucza zakłócenie pracy sterowników w samochodzie.
 - **Bezpieczeństwo aplikacji:** autoryzacja urządzeń ESP32 za pomocą kluczy API (Device Tokens), kontrola dostępu oparta na rolach (prosty RBAC w JWT) oraz szyfrowanie haseł i komunikacji (HTTPS).
 - **Wydajność:** płynne rysowanie wykresów z tras w panelu webowym oraz przeliczanie analizy AI w tle bez blokowania API.
 - **Prezentacja i testowanie:** możliwość pełnego pokazania działania systemu na podstawie wcześniej nagranych tras z pliku lub karty micro-SD, bez konieczności podłączania układu do auta na żywo.
@@ -92,22 +92,22 @@ Wspólny format danych między modułem ESP32 (oraz importerem plików z karty S
 
 ---
 
-*Pole `"vin"` jest opcjonalne (pozwala backendowi na automatyczne przypisanie trasy do auta lub utworzenie profilu).*
+_Pole_ `"vin"` _jest opcjonalne (pozwala backendowi na automatyczne przypisanie trasy do auta lub utworzenie profilu)._
 
 ---
 
 ## 4. Tech stack
 
-| Warstwa          | Wybór                                      | Uwagi                                                                                   |
-| ---------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Frontend         | Vite + React + TypeScript, Tailwind CSS    | Responsywny interfejs z gotowymi komponentami shadcn/ui                                 |
-| Stan i zapytania | TanStack Query                             | Pobieranie danych z API i zarządzanie stanem w przeglądarce                             |
-| Wykresy          | Recharts / Chart.js                        | Interaktywne wykresy z trasy (obroty, prędkość, temperatura, obciążenie)                |
-| Backend          | Python (FastAPI) lub Node.js (Express)     | FastAPI ułatwia bezpośrednie połączenie logiki API ze skryptami ML w jednym środowisku  |
-| Baza danych      | PostgreSQL (lub SQLite na start)           | Relacyjna baza na użytkowników, trasy i punkty pomiarowe (SQLite do szybkiego startu lokalnie, PostgreSQL w Dockerze docelowo) |
-| AI / ML          | Python, scikit-learn, pandas, numpy        | Model anomalii (Isolation Forest) oraz wyliczanie wskaźnika kondycji (Health Score)     |
-| Hardware         | ESP32 DevKit, transceiver CAN SN65HVD230   | C/C++ (PlatformIO / Arduino), obsługa CAN, moduł karty micro-SD / LittleFS, diody LED   |
-| DevOps           | Docker Compose, GitHub Actions             | Konteneryzacja bazy i backendu do szybkiego postawienia projektu lokalnie               |
+| Warstwa          | Wybór                                    | Uwagi                                                                                                                          |
+| ---------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend         | Vite + React + TypeScript, Tailwind CSS  | Responsywny interfejs z gotowymi komponentami shadcn/ui                                                                        |
+| Stan i zapytania | TanStack Query                           | Pobieranie danych z API i zarządzanie stanem w przeglądarce                                                                    |
+| Wykresy          | Recharts / Chart.js                      | Interaktywne wykresy z trasy (obroty, prędkość, temperatura, obciążenie)                                                       |
+| Backend          | Python (FastAPI) lub Node.js (Express)   | FastAPI ułatwia bezpośrednie połączenie logiki API ze skryptami ML w jednym środowisku                                         |
+| Baza danych      | PostgreSQL (lub SQLite na start)         | Relacyjna baza na użytkowników, trasy i punkty pomiarowe (SQLite do szybkiego startu lokalnie, PostgreSQL w Dockerze docelowo) |
+| AI / ML          | Python, scikit-learn, pandas, numpy      | Model anomalii (Isolation Forest) oraz wyliczanie wskaźnika kondycji (Health Score)                                            |
+| Hardware         | ESP32 DevKit, transceiver CAN SN65HVD230 | C/C++ (PlatformIO / Arduino), obsługa CAN, moduł karty micro-SD / LittleFS, diody LED                                          |
+| DevOps           | Docker Compose, GitHub Actions           | Konteneryzacja bazy i backendu do szybkiego postawienia projektu lokalnie                                                      |
 
 ---
 
@@ -146,13 +146,13 @@ Warstwa sprzętowa składa się z prostych i sprawdzonych elementów:
 
 ## 7. Ryzyka i sposoby radzenia sobie z nimi
 
-| Ryzyko                                                      | Rozwiązanie                                                                                           |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Brak dostępu do auta podczas kodowania i prezentacji        | Korzystanie z wcześniej zebranych logów z prawdziwych przejazdów (z karty micro-SD lub pliku w aplikacji) |
-| Brak internetu w samochodzie podczas jazdy                  | Zapis lokalny (*Store & Forward*) na kartę micro-SD / Flash i synchronizacja po połączeniu z Wi-Fi lub import z pliku |
-| Różnice w obsłudze protokołów w różnych autach              | Wykorzystanie standardowego protokołu OBD-II (SAE J1979), który działa w większości aut po 2001 roku  |
-| Zbyt skomplikowane modele AI do wdrożenia                   | Użycie lekkiego i sprawdzonego algorytmu *Isolation Forest* (scikit-learn) oraz prostego wzoru na *Health Score* |
-| Ryzyko zakłócenia elektroniki samochodowej                  | Tryb pasywny CAN lub odpytywanie wyłącznie standardowych parametrów diagnostycznych z niską częstotliwością |
+| Ryzyko                                               | Rozwiązanie                                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Brak dostępu do auta podczas kodowania i prezentacji | Korzystanie z wcześniej zebranych logów z prawdziwych przejazdów (z karty micro-SD lub pliku w aplikacji)             |
+| Brak internetu w samochodzie podczas jazdy           | Zapis lokalny (_Store & Forward_) na kartę micro-SD / Flash i synchronizacja po połączeniu z Wi-Fi lub import z pliku |
+| Różnice w obsłudze protokołów w różnych autach       | Wykorzystanie standardowego protokołu OBD-II (SAE J1979), który działa w większości aut po 2001 roku                  |
+| Zbyt skomplikowane modele AI do wdrożenia            | Użycie lekkiego i sprawdzonego algorytmu _Isolation Forest_ (scikit-learn) oraz prostego wzoru na _Health Score_      |
+| Ryzyko zakłócenia elektroniki samochodowej           | Tryb pasywny CAN lub odpytywanie wyłącznie standardowych parametrów diagnostycznych z niską częstotliwością           |
 
 ---
 
@@ -169,4 +169,4 @@ Warstwa sprzętowa składa się z prostych i sprawdzonych elementów:
 - **Osoba 3 (Backend, Baza Danych i Moduł AI):**
   - Stworzenie REST API w Pythonie (FastAPI) z bazą danych (SQLite / PostgreSQL) i autoryzacją JWT.
   - Endpoint do odbierania tras (`POST /api/trips`) i zapisywania telemetrii oraz konfiguracja Dockera.
-  - Skrypty analityczne i AI w Pythonie: wyliczanie *Vehicle Health Score*, model detekcji anomalii (*Isolation Forest*) oraz interpretacja kodów DTC.
+  - Skrypty analityczne i AI w Pythonie: wyliczanie _Vehicle Health Score_, model detekcji anomalii (_Isolation Forest_) oraz interpretacja kodów DTC.
