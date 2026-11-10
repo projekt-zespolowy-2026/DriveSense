@@ -1,0 +1,19 @@
+# Metadane i zależności backendu — używane przy `pip install .` w Dockerfile.
+[project]
+name = "pz-backend"
+version = "0.1.0"
+description = "Vehicle telemetry API (F1 skeleton)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic-settings>=2.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
