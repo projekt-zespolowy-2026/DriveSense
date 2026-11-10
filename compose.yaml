@@ -1,4 +1,4 @@
-# PZ-67: lokalne środowisko — postgres + API. Uruchomienie: cp .env.example .env && docker compose up --build
+# Uruchomienie lokalne: cp .env.example .env && docker compose up --build
 # pgAdmin (opcjonalnie): docker compose --profile tools up
 
 services:
