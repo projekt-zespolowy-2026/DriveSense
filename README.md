@@ -1,5 +1,9 @@
 # Wstępna analiza projektu: System Telemetrii i Diagnostyki Pojazdowej (IoT + AI)
 
+## Plan i rozwój
+
+Ten dokument opisuje **wizję i zakres** projektu. Aktualny plan faz, struktura monorepo i sposób uruchomienia środowiska są w [docs/PLAN.md](docs/PLAN.md). Zasady pracy w repozytorium (gałęzie, commity, PR): [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ---
 
 ## 1. Cel i zakres

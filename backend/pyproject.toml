@@ -1,4 +1,3 @@
-# Metadane i zależności backendu — używane przy `pip install .` w Dockerfile.
 [project]
 name = "pz-backend"
 version = "0.1.0"
