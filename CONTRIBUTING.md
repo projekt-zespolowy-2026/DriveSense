@@ -1,6 +1,6 @@
 # Contributing
 
-Krótki przewodnik po pracy w projekcie. Szczegóły znajdziesz w `PLAN.md` (Workflow GitHub §4, Workflow Jira §5, Definition of Done §8).
+Krótki przewodnik po pracy w projekcie. Szczegóły znajdziesz w `docs/PLAN.md` (Workflow GitHub §4, Workflow Jira §5, Definition of Done §8).
 
 ## Zanim zaczniesz
 
@@ -18,7 +18,7 @@ Potrzebujesz:
 - Node.js 20+ (frontend),
 - dostępu do repozytorium GitHub i projektu `PZ` w Jirze.
 
-Przeczytaj `README.md` i `PLAN.md`, zanim podejmiesz pierwsze zadanie.
+Przeczytaj `README.md` i `docs/PLAN.md`, zanim podejmiesz pierwsze zadanie.
 
 ## Jira — organizacja pracy
 
@@ -39,7 +39,7 @@ Zasady:
 - Blokada → labelka `blocked` i komentarz z powodem.
 - Labelki: `area-*`, `phase-*`, `plan-md`.
 - `W toku` przy starcie, `W trakcie weryfikacji` po otwarciu PR, `Gotowe` po merge, `Wdrożone` po wdrożeniu.
-- Definition of Done: `PLAN.md` §8.
+- Definition of Done: `docs/PLAN.md` §8.
 
 ### Jak nie duplikować pracy
 

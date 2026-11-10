@@ -1,6 +1,6 @@
 # System Telemetrii i Diagnostyki Pojazdowej (IoT + AI)
 
-Dokument roboczy zespołu. Zastępuje ogólny `README.md` w zakresie decyzji, kolejności prac i podziału zadań. `README.md` pozostaje opisem wizji projektu.
+Dokument roboczy zespołu (w repozytorium: `docs/PLAN.md`). Zastępuje ogólny `README.md` w zakresie decyzji, kolejności prac i podziału zadań. `README.md` w katalogu głównym pozostaje opisem wizji projektu.
 
 - **Status:** zatwierdzony plan startowy
 - **Repozytorium:** monorepo `projekt-zespolowy-2026/projekt-zespolowy`
@@ -46,7 +46,7 @@ Kasowanie DTC z panelu, automatyczny VIN, raport PDF, powiadomienia e-mail, impo
 | Środowisko lokalne | Docker Compose: `api` + `postgres`, hot reload, healthchecki | Każdy członek zespołu uruchamia backend lokalnie |
 | CI | GitHub Actions: backend `ruff`, frontend `eslint` + `tsc` + `build` | Bramka PR = lint + build |
 | Hosting | Pełna Faza 6: prod obrazy, reverse proxy, HTTPS, CI/CD | Aplikacja ma być docelowo hostowana |
-| Dokumentacja | `PLAN.md` po polsku, ADR-lite w `docs/adr/` | Spójność z README i komunikacją zespołu |
+| Dokumentacja | `docs/PLAN.md` po polsku, ADR-lite w `docs/adr/` | Spójność z README i komunikacją zespołu |
 
 ### 2.1. Konwencje API
 
@@ -124,6 +124,7 @@ Wynik zapisywany razem z listą naliczonych kar (JSONB), aby był weryfikowalny 
 ├── firmware/
 │   └── README.md           # placeholder, szkic protokołu
 ├── docs/
+│   ├── PLAN.md
 │   ├── api/openapi.yaml
 │   └── adr/
 ├── data/trips/             # fixture'y kanoniczne
@@ -133,7 +134,7 @@ Wynik zapisywany razem z listą naliczonych kar (JSONB), aby był weryfikowalny 
 │   └── pull_request_template.md
 ├── compose.yaml
 ├── .env.example
-├── PLAN.md
+├── CONTRIBUTING.md
 └── README.md
 ```
 
