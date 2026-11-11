@@ -1,0 +1,80 @@
+# Kanoniczne fixture’y tras
+
+Pliki w tym katalogu są **źródłem prawdy** dla demo, testów integracyjnych i regresji modułu AI. Zmiana treści wymaga ticketu w Jirze i aktualizacji testów (patrz `docs/PLAN.md` §3).
+
+| Plik | Znaczenie |
+| --- | --- |
+| `trip_healthy.json` | Trasa bez DTC, stabilna temperatura — wysoki Health Score, brak anomalii krytycznych |
+| `trip_fault_p0115.json` | Ten sam przebieg z `P0115` i skokami `coolant_temp` (-40 / 125) — regresja score i anomalii |
+| `trip-ingest.schema.json` | JSON Schema modelu ingestu (generowana z Pydantic) |
+| `trip_fault_p0115.example.csv` | Przykład formatu CSV (30 pierwszych próbek fault) |
+
+## Pola JSON (ingest `POST /api/v1/trips`)
+
+| Pole | Typ | Jednostka / format | Opis |
+| --- | --- | --- | --- |
+| `device_id` | string | — | Identyfikator urządzenia ESP32 (np. `ESP32`) |
+| `vin` | string | ISO 3779 (17 znaków) | Numer VIN pojazdu |
+| `start_time` | string | ISO 8601 UTC (`…Z`) | Początek trasy |
+| `end_time` | string | ISO 8601 UTC | Koniec trasy (`>= start_time`) |
+| `dtc_codes` | string[] | `P####` | Aktywne kody DTC (puste = brak usterek) |
+| `telemetry` | object[] | — | Próbki z częstotliwością ~1 Hz |
+
+### Pola `telemetry[]`
+
+| Pole | Typ | Jednostka | Typowy zakres |
+| --- | --- | --- | --- |
+| `t` | int | sekundy | `0 … n-1`, ciągłe od startu trasy |
+| `rpm` | int | obr./min | ≥ 0 |
+| `speed` | int | km/h | ≥ 0 |
+| `coolant_temp` | int | °C | -40…125 (wartości skrajne mogą oznaczać błąd czujnika) |
+| `load` | int | % | 0–100 |
+
+W kanonicznych plikach jest **300 próbek** (`t` = 0…299), czas trasy **5 minut**.
+
+## Healthy vs fault (P0115)
+
+- **Healthy:** `dtc_codes` jest puste; `coolant_temp` pozostaje w fizycznie wiarygodnym zakresie (bez -40 / ≥120).
+- **Fault:** zawiera `P0115` (temperatura płynu chłodzącego); od ok. `t ≈ 183` występują skoki -40 i 125 °C symulujące uszkodzony czujnik — używane w testach kar Health Score i detekcji anomalii (`docs/PLAN.md` §2.4–2.5).
+
+Oba pliki mają różne `start_time` (`2026-11-01` vs `2026-11-02`), aby nie łamać unikalności `(device_id, start_time)` przy ingeście.
+
+## Format CSV (import w F2)
+
+Płaski format: **jeden wiersz na próbkę**, metadane trasy powtórzone w każdym wierszu.
+
+Nagłówek:
+
+```text
+device_id,vin,start_time,end_time,dtc_codes,t,rpm,speed,coolant_temp,load
+```
+
+- `dtc_codes`: wiele kodów rozdzielonych **`;`** (np. `P0115` lub puste pole).
+- Pełna trasa w JSON; `trip_fault_p0115.example.csv` pokazuje **pierwsze 30 sekund** fault (przed skokami temperatury).
+
+## Walidacja
+
+Ze katalogu głównego repozytorium (wymaga Pythona 3.12+ i zainstalowanego backendu):
+
+```bash
+pip install -e "./backend[dev]"
+python scripts/validate_trip_fixtures.py
+```
+
+Tylko schemat (bez reguł kanonicznych):
+
+```bash
+python scripts/validate_trip_fixtures.py --schema-only ścieżka/do/pliku.json
+```
+
+Aktualizacja JSON Schema po zmianie modelu Pydantic:
+
+```bash
+python scripts/export_trip_schema.py
+```
+
+Testy:
+
+```bash
+cd backend && pytest tests/test_trip_fixtures.py
+```
