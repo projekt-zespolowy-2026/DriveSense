@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "TelemetrySample": {
+      "properties": {
+        "t": {
+          "description": "Seconds elapsed since trip start_time",
+          "minimum": 0,
+          "title": "T",
+          "type": "integer"
+        },
+        "rpm": {
+          "minimum": 0,
+          "title": "Rpm",
+          "type": "integer"
+        },
+        "speed": {
+          "description": "km/h",
+          "minimum": 0,
+          "title": "Speed",
+          "type": "integer"
+        },
+        "coolant_temp": {
+          "description": "Degrees Celsius",
+          "title": "Coolant Temp",
+          "type": "integer"
+        },
+        "load": {
+          "description": "Engine load percent",
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Load",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "t",
+        "rpm",
+        "speed",
+        "coolant_temp",
+        "load"
+      ],
+      "title": "TelemetrySample",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "device_id": {
+      "minLength": 1,
+      "title": "Device Id",
+      "type": "string"
+    },
+    "vin": {
+      "title": "Vin",
+      "type": "string"
+    },
+    "start_time": {
+      "title": "Start Time",
+      "type": "string"
+    },
+    "end_time": {
+      "title": "End Time",
+      "type": "string"
+    },
+    "dtc_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Dtc Codes",
+      "type": "array"
+    },
+    "telemetry": {
+      "items": {
+        "$ref": "#/$defs/TelemetrySample"
+      },
+      "minItems": 1,
+      "title": "Telemetry",
+      "type": "array"
+    }
+  },
+  "required": [
+    "device_id",
+    "vin",
+    "start_time",
+    "end_time",
+    "dtc_codes",
+    "telemetry"
+  ],
+  "title": "TripIngest",
+  "type": "object"
+}
