@@ -9,17 +9,22 @@ from app.schemas.trip_ingest import TripIngest
 # Rozpiska wymagań dla plików wzorcowych - sprawdzenie czy nie zostały zmdyfikowane
 CANONICAL_FIXTURES: dict[str, dict[str, Any]] = {
     "trip_healthy.json": {
+        "device_id": "ESP32",
+        "vin": "WVGZZZ1TZ6W121203",
+        "duration_s": 300,
         "require_dtc_empty": True,
         "forbid_extreme_coolant": True,
         "sample_count": 300,
     },
     "trip_fault_p0115.json": {
+        "device_id": "ESP32",
+        "vin": "WVGZZZ1TZ6W121203",
+        "duration_s": 300,
         "require_dtc": "P0115",
         "require_coolant_spikes": (-40, 125),
         "sample_count": 300,
     },
 }
-
 
 # Walidacja schematu Pydantic
 def validate_trip_payload(payload: dict[str, Any]) -> tuple[TripIngest | None, list[str]]:
@@ -36,7 +41,7 @@ def validate_trip_payload(payload: dict[str, Any]) -> tuple[TripIngest | None, l
 
 
 # Faktyczne sprawdzenie plików wzorcowych
-def assert_canonical_fixture(filename: str, trip: TripIngest) -> list[str]:
+def check_canonical_fixture(filename: str, trip: TripIngest) -> list[str]:
     rules = CANONICAL_FIXTURES.get(filename)
     if rules is None:
         return []
@@ -48,6 +53,28 @@ def assert_canonical_fixture(filename: str, trip: TripIngest) -> list[str]:
         errors.append(
             f"{filename}: expected {expected_count} telemetry samples, got {len(trip.telemetry)}"
         )
+
+    expected_device_id = rules.get("device_id")
+    if expected_device_id and trip.device_id != expected_device_id:
+        errors.append(
+            f"{filename}: expected device_id {expected_device_id!r}, "
+            f"got {trip.device_id!r}"
+        )
+
+    expected_vin = rules.get("vin")
+    if expected_vin and trip.vin != expected_vin:
+        errors.append(
+            f"{filename}: expected vin {expected_vin!r}, got {trip.vin!r}"
+        )
+
+    expected_duration = rules.get("duration_s")
+    if expected_duration is not None:
+        actual_duration = (trip.end_time - trip.start_time).total_seconds()
+        if actual_duration != expected_duration:
+            errors.append(
+                f"{filename}: expected duration {expected_duration}s, "
+                f"got {actual_duration}s"
+            )
 
     if rules.get("require_dtc_empty") and trip.dtc_codes:
         errors.append(f"{filename}: expected empty dtc_codes")
@@ -97,6 +124,6 @@ def load_and_validate_trip(
         return errors
 
     if canonical:
-        errors.extend(assert_canonical_fixture(path.name, trip))
+        errors.extend(check_canonical_fixture(path.name, trip))
 
     return errors

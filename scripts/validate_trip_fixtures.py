@@ -31,7 +31,7 @@ def main() -> int:
         help="Trip JSON files (default: both canonical fixtures)",
     )
     parser.add_argument(
-        "--schema-only",
+        "--no-canonical",
         action="store_true",
         help="Validate JSON schema only, skip canonical regression rules",
     )
@@ -44,7 +44,7 @@ def main() -> int:
             print(f"error: file not found: {path}", file=sys.stderr)
         return 1
 
-    canonical = not args.schema_only
+    canonical = not args.no_canonical
     all_errors: list[str] = []
     for path in paths:
         all_errors.extend(load_and_validate_trip(path.resolve(), canonical=canonical))

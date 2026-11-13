@@ -1,20 +1,18 @@
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Annotated
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+)
 
 VIN_PATTERN = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 DTC_PATTERN = re.compile(r"^P[0-9]{4}$")
-
-
-def _parse_utc_datetime(value: str) -> datetime:
-    normalized = value.replace("Z", "+00:00")
-    parsed = datetime.fromisoformat(normalized)
-    if parsed.tzinfo is None:
-        msg = "timestamp must include UTC offset or Z suffix"
-        raise ValueError(msg)
-    return parsed
-
 
 class TelemetrySample(BaseModel):
     t: int = Field(ge=0, description="Seconds elapsed since trip start_time")
@@ -25,20 +23,21 @@ class TelemetrySample(BaseModel):
 
 
 class TripIngest(BaseModel):
-    device_id: str = Field(min_length=1)
-    vin: str
-    start_time: str
-    end_time: str
-    dtc_codes: list[str]
-    telemetry: list[TelemetrySample] = Field(min_length=1)
-
-    @field_validator("vin")
-    @classmethod
-    def validate_vin(cls, value: str) -> str:
-        if not VIN_PATTERN.fullmatch(value):
-            msg = "vin must be 17 characters (ISO 3779, excluding I, O, Q)"
-            raise ValueError(msg)
-        return value
+    device_id: Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
+    ]
+    vin: Annotated[str, StringConstraints(pattern=VIN_PATTERN)] | None = None
+    start_time: AwareDatetime
+    end_time: AwareDatetime
+    dtc_codes: Annotated[
+        list[Annotated[str, StringConstraints(pattern=DTC_PATTERN, max_length=5)]],
+        Field(max_length=64),
+    ]
+    telemetry: Annotated[
+        list[TelemetrySample],
+        Field(min_length=1, max_length=7200),
+    ]
 
     @field_validator("dtc_codes")
     @classmethod
@@ -49,20 +48,42 @@ class TripIngest(BaseModel):
                 raise ValueError(msg)
         return codes
 
-    @model_validator(mode="after")
-    def validate_times_and_telemetry(self) -> "TripIngest":
-        start = _parse_utc_datetime(self.start_time)
-        end = _parse_utc_datetime(self.end_time)
-        if end < start:
+    @field_validator("dtc_codes")
+    @classmethod
+    def validate_unique_dtc_codes(cls, codes: list[str]) -> list[str]:
+        if len(set(codes)) != len(codes):
+            msg = "dtc_codes must not contain duplicates"
+            raise ValueError(msg)
+        return codes
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def validate_utc(cls, value: datetime) -> datetime:
+        if value.utcoffset() != timedelta(0):
+            msg = "timestamp must be in UTC (Z or +00:00)"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("end_time")
+    @classmethod
+    def validate_end_time(cls, value: datetime, info: ValidationInfo) -> datetime:
+        start = info.data.get("start_time")
+        if start is not None and value < start:
             msg = "end_time must be greater than or equal to start_time"
             raise ValueError(msg)
+        return value
 
-        for index, sample in enumerate(self.telemetry):
+
+    @field_validator("telemetry")
+    @classmethod
+    def validate_telemetry_continuity(
+        cls, samples: list[TelemetrySample]
+    ) -> list[TelemetrySample]:
+        for index, sample in enumerate(samples):
             if sample.t != index:
                 msg = (
                     f"telemetry[{index}].t must be {index}, got {sample.t} "
                     "(t must be continuous from 0)"
                 )
                 raise ValueError(msg)
-
-        return self
+        return samples
