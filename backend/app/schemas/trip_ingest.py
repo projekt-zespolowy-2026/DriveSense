@@ -41,15 +41,6 @@ class TripIngest(BaseModel):
 
     @field_validator("dtc_codes")
     @classmethod
-    def validate_dtc_codes(cls, codes: list[str]) -> list[str]:
-        for code in codes:
-            if not DTC_PATTERN.fullmatch(code):
-                msg = f"invalid DTC code: {code!r}, expected pattern P####"
-                raise ValueError(msg)
-        return codes
-
-    @field_validator("dtc_codes")
-    @classmethod
     def validate_unique_dtc_codes(cls, codes: list[str]) -> list[str]:
         if len(set(codes)) != len(codes):
             msg = "dtc_codes must not contain duplicates"
