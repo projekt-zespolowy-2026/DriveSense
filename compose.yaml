@@ -5,9 +5,9 @@ services:
   postgres:
     image: postgres:18-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-pz}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pz}
-      POSTGRES_DB: ${POSTGRES_DB:-pz}
+      POSTGRES_USER: ${POSTGRES_USER:-drivesense}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-drivesense}
+      POSTGRES_DB: ${POSTGRES_DB:-drivesense}
     ports:
       - "5432:5432"
     volumes:
@@ -26,8 +26,8 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://pz:pz@postgres:5432/pz}
-      APP_NAME: ${APP_NAME:-PZ API}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://drivesense:drivesense@postgres:5432/drivesense}
+      APP_NAME: ${APP_NAME:-DriveSense API}
     ports:
       - "8000:8000"
     volumes:
