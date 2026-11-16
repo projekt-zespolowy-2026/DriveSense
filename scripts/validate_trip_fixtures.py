@@ -19,7 +19,7 @@ DEFAULT_FIXTURES = (
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from app.validation.fixtures import load_and_validate_trip  # noqa: E402
+from app.validation.fixtures import load_and_validate_trip
 
 
 def main() -> int:
