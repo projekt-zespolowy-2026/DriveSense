@@ -1,0 +1,139 @@
+#include <stdio.h>
+#include <stdint.h>
+#include <inttypes.h>
+#include "sdkconfig.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_chip_info.h"
+#include "esp_err.h"
+#include "esp_flash.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "cJSON.h"
+#include "led_strip.h"
+
+#define LED_GPIO        21
+#define LED_BRIGHTNESS  32
+
+static const char *TAG = "drivesense";
+
+extern const char _binary_trip_json_start[];
+
+static void print_chip_info(void)
+{
+    esp_chip_info_t chip_info;
+    uint32_t flash_size = 0;
+    esp_chip_info(&chip_info);
+
+    printf("This is %s chip with %d CPU core(s), %s%s%s%s, ",
+           CONFIG_IDF_TARGET,
+           chip_info.cores,
+           (chip_info.features & CHIP_FEATURE_WIFI_BGN) ? "WiFi/" : "",
+           (chip_info.features & CHIP_FEATURE_BT) ? "BT" : "",
+           (chip_info.features & CHIP_FEATURE_BLE) ? "BLE" : "",
+           (chip_info.features & CHIP_FEATURE_IEEE802154) ? ", 802.15.4 (Zigbee/Thread)" : "");
+
+    unsigned major_rev = chip_info.revision / 100;
+    unsigned minor_rev = chip_info.revision % 100;
+    printf("silicon revision v%u.%u, ", major_rev, minor_rev);
+
+    if (esp_flash_get_size(NULL, &flash_size) != ESP_OK) {
+        printf("Get flash size failed\n");
+        return;
+    }
+
+    printf("%" PRIu32 "MB %s flash\n", flash_size / (uint32_t)(1024 * 1024),
+           (chip_info.features & CHIP_FEATURE_EMB_FLASH) ? "embedded" : "external");
+    printf("Minimum free heap size: %" PRIu32 " bytes\n", esp_get_minimum_free_heap_size());
+}
+
+static led_strip_handle_t init_rgb_led(void)
+{
+    led_strip_config_t strip_config = {
+        .strip_gpio_num = LED_GPIO,
+        .max_leds = 1,
+        .led_model = LED_MODEL_WS2812,
+        .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGB,
+    };
+    led_strip_rmt_config_t rmt_config = {
+        .resolution_hz = 10 * 1000 * 1000,
+        .flags.with_dma = false,
+    };
+
+    led_strip_handle_t led = NULL;
+    ESP_ERROR_CHECK(led_strip_new_rmt_device(&strip_config, &rmt_config, &led));
+    ESP_ERROR_CHECK(led_strip_clear(led));
+    return led;
+}
+
+static void set_led_rgb(led_strip_handle_t led, uint8_t r, uint8_t g, uint8_t b)
+{
+    ESP_ERROR_CHECK(led_strip_set_pixel(led, 0, r, g, b));
+    ESP_ERROR_CHECK(led_strip_refresh(led));
+}
+
+static int parse_dtc_count(void)
+{
+    cJSON *root = cJSON_Parse(_binary_trip_json_start);
+    if (root == NULL) {
+        const char *err = cJSON_GetErrorPtr();
+        ESP_LOGE(TAG, "Blad parsowania JSON w okolicach: %s", err ? err : "(brak pamieci)");
+        return -1;
+    }
+
+    const cJSON *device_id = cJSON_GetObjectItemCaseSensitive(root, "device_id");
+    const cJSON *vin = cJSON_GetObjectItemCaseSensitive(root, "vin");
+    const cJSON *dtc_codes = cJSON_GetObjectItemCaseSensitive(root, "dtc_codes");
+    const cJSON *telemetry = cJSON_GetObjectItemCaseSensitive(root, "telemetry");
+
+    if (!cJSON_IsArray(dtc_codes)) {
+        ESP_LOGE(TAG, "Brak poprawnej tablicy dtc_codes w JSON");
+        cJSON_Delete(root);
+        return -1;
+    }
+
+    int samples = cJSON_IsArray(telemetry) ? cJSON_GetArraySize(telemetry) : 0;
+    int dtc_count = cJSON_GetArraySize(dtc_codes);
+
+    ESP_LOGI(TAG, "Trasa: device_id=%s, vin=%s, probki=%d, bledy_DTC=%d",
+             (cJSON_IsString(device_id) && device_id->valuestring) ? device_id->valuestring : "?",
+             (cJSON_IsString(vin) && vin->valuestring) ? vin->valuestring : "(brak)",
+             samples,
+             dtc_count);
+
+    const cJSON *code = NULL;
+    cJSON_ArrayForEach(code, dtc_codes) {
+        if (cJSON_IsString(code) && code->valuestring != NULL) {
+            ESP_LOGW(TAG, "Wykryto DTC: %s", code->valuestring);
+        }
+    }
+
+    cJSON_Delete(root);
+    return dtc_count;
+}
+
+void app_main(void)
+{
+    print_chip_info();
+    led_strip_handle_t led = init_rgb_led();
+    int dtc_count = parse_dtc_count();
+
+    while (1) {
+        if (dtc_count < 0) {
+            set_led_rgb(led, LED_BRIGHTNESS, 0, LED_BRIGHTNESS);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        } else if (dtc_count == 0) {
+            set_led_rgb(led, 0, LED_BRIGHTNESS, 0);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        } else {
+            for (int i = 0; i < dtc_count; i++) {
+                set_led_rgb(led, LED_BRIGHTNESS, 0, 0);
+                vTaskDelay(pdMS_TO_TICKS(250));
+
+                ESP_ERROR_CHECK(led_strip_clear(led));
+                vTaskDelay(pdMS_TO_TICKS(250));
+            }
+            vTaskDelay(pdMS_TO_TICKS(2000));
+        }
+    }
+}
