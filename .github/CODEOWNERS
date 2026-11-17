@@ -1,0 +1,10 @@
+# CODEOWNERS — obszary repozytorium i osoby odpowiedzialne za review.
+# Służy do wyznaczania recenzentów, nie do przypisywania pracy.
+# Zasady i kontekst: docs/PLAN.md §4.5.
+
+/backend/     @dawid-lewkowicz
+/frontend/    @Jan-Lewandowski
+/firmware/    @Darmsztradt
+/docs/api/    @dawid-lewkowicz @Jan-Lewandowski
+/compose.yaml @dawid-lewkowicz
+/.github/     @dawid-lewkowicz @Jan-Lewandowski
