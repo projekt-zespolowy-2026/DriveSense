@@ -24,7 +24,448 @@ servers:
 security:
   - BearerAuth: []
 
-paths: {}
+tags:
+  - name: auth
+    description: Logowanie i odświeżanie sesji.
+  - name: users
+    description: Dane bieżącego użytkownika i zarządzanie kontami (admin).
+  - name: vehicles
+    description: Pojazdy. Kierowca widzi tylko własne, mechanik i admin wszystkie.
+  - name: devices
+    description: Urządzenia ESP32 i ich tokeny (admin).
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Logowanie
+      description: |
+        Sprawdza e-mail i hasło. Access token wraca w treści odpowiedzi, a refresh token
+        w ciasteczku `refresh_token` (httpOnly, Secure, SameSite=Lax), którego JavaScript
+        nie czyta. Publicznej rejestracji nie ma: konta zakłada administrator (`POST /users`).
+
+        **Rola:** brak, operacja publiczna.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Zalogowano.
+          headers:
+            Set-Cookie:
+              description: "`refresh_token=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/` (7 dni)."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Zły e-mail lub hasło albo konto ma status `disabled`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshToken
+      summary: Odświeżenie access tokenu
+      description: |
+        Na podstawie ciasteczka `refresh_token` wydaje nowy access token z aktualną rolą
+        użytkownika. Nie przedłuża sesji: refresh token działa do końca swoich 7 dni.
+
+        **Rola:** brak, operacja publiczna (wymaga ciasteczka z refresh tokenem).
+      security: []
+      parameters:
+        - name: refresh_token
+          in: cookie
+          required: true
+          description: Refresh token ustawiony przy logowaniu.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Nowy access token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessTokenResponse"
+        "401":
+          description: Brak, zły lub wygasły refresh token albo użytkownik jest `disabled` lub usunięty.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /users/me:
+    get:
+      tags: [users]
+      operationId: getCurrentUser
+      summary: Dane zalogowanego użytkownika
+      description: |
+        **Rola:** każdy zalogowany użytkownik (driver, mechanic, admin).
+      responses:
+        "200":
+          description: Użytkownik z tokenu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Lista użytkowników
+      description: |
+        **Rola:** admin.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Strona użytkowników.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Utworzenie użytkownika
+      description: |
+        Konto zakłada administrator, nie ma samodzielnej rejestracji.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreate"
+      responses:
+        "201":
+          description: Użytkownik utworzony.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /users/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Szczegóły użytkownika
+      description: |
+        **Rola:** admin.
+      responses:
+        "200":
+          description: Użytkownik.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Zmiana roli lub statusu użytkownika
+      description: |
+        Pominięte pola zostają bez zmian. Użytkowników się nie usuwa, tylko ustawia
+        `status: disabled`. Nowa rola zadziała od następnego access tokenu (do 15 minut).
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Zaktualizowany użytkownik.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /vehicles:
+    get:
+      tags: [vehicles]
+      operationId: listVehicles
+      summary: Lista pojazdów
+      description: |
+        Zakres zależy od roli: driver widzi tylko własne pojazdy, mechanic i admin wszystkie.
+
+        **Rola:** driver, mechanic, admin.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Strona pojazdów w zakresie roli.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [vehicles]
+      operationId: createVehicle
+      summary: Dodanie pojazdu
+      description: |
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleCreate"
+      responses:
+        "201":
+          description: Pojazd dodany.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /vehicles/{vehicle_id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      tags: [vehicles]
+      operationId: getVehicle
+      summary: Szczegóły pojazdu
+      description: |
+        Driver może pobrać tylko własny pojazd, cudzy daje 403.
+
+        **Rola:** driver (własny), mechanic, admin.
+      responses:
+        "200":
+          description: Pojazd.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [vehicles]
+      operationId: updateVehicle
+      summary: Zmiana danych lub właściciela pojazdu
+      description: |
+        Pominięte pola zostają bez zmian. VIN jest stały. Ustawienie `owner_id` przypisuje pojazd.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleUpdate"
+      responses:
+        "200":
+          description: Zaktualizowany pojazd.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Lista urządzeń
+      description: |
+        **Rola:** admin.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Strona urządzeń.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [devices]
+      operationId: createDevice
+      summary: Rejestracja urządzenia
+      description: |
+        Odpowiedź zawiera token urządzenia. Token jest pokazany tylko tu, w bazie zostaje jego hash.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCreate"
+      responses:
+        "201":
+          description: Urządzenie zarejestrowane, z tokenem.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceWithToken"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /devices/{device_pk}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    get:
+      tags: [devices]
+      operationId: getDevice
+      summary: Szczegóły urządzenia
+      description: |
+        **Rola:** admin.
+      responses:
+        "200":
+          description: Urządzenie (bez tokenu).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [devices]
+      operationId: updateDevice
+      summary: Przypisanie pojazdu lub odwołanie urządzenia
+      description: |
+        Pominięte pola zostają bez zmian. `status: revoked` odcina urządzenie od ingestu.
+        Urządzeń się nie usuwa.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUpdate"
+      responses:
+        "200":
+          description: Zaktualizowane urządzenie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /devices/{device_pk}/token:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      tags: [devices]
+      operationId: rotateDeviceToken
+      summary: Wydanie nowego tokenu urządzenia
+      description: |
+        Stary token przestaje działać. Nowy jest pokazany tylko w tej odpowiedzi.
+
+        **Rola:** admin.
+      responses:
+        "200":
+          description: Urządzenie z nowym tokenem.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceWithToken"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
 components:
   securitySchemes:
@@ -68,6 +509,47 @@ components:
         ```
         X-Device-Token: kT3v9mQ2xLwR8pZ0aN5cYhJ7dFbU1eGsVo4iXrW6tAE
         ```
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Ile elementów zwrócić.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      description: Ile elementów pominąć od początku.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    VehicleId:
+      name: vehicle_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    DeviceId:
+      name: device_pk
+      in: path
+      required: true
+      description: Klucz główny urządzenia (`Device.id`), a nie jego `device_id`.
+      schema:
+        type: integer
+        format: int64
 
   responses:
     Unauthorized:
@@ -496,3 +978,151 @@ components:
           type: string
           format: date-time
           examples: ["2026-11-02T11:06:42Z"]
+
+    # Żądania i odpowiedzi (auth, users, vehicles, devices)
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          examples: [jan.kowalski@example.com]
+        password:
+          type: string
+          format: password
+          maxLength: 128
+    AccessTokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+          description: "JWT do nagłówka `Authorization: Bearer`."
+        token_type:
+          type: string
+          enum: [bearer]
+        expires_in:
+          type: integer
+          description: Ważność access tokenu w sekundach.
+          examples: [900]
+    UserCreate:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Zapisywany małymi literami; musi być unikalny.
+          examples: [jan.kowalski@example.com]
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+          description: Co najmniej 12 znaków, bez reguł złożoności.
+        role:
+          $ref: "#/components/schemas/UserRole"
+    UserUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        role:
+          $ref: "#/components/schemas/UserRole"
+        status:
+          $ref: "#/components/schemas/UserStatus"
+    VehicleCreate:
+      type: object
+      required: [vin, make, model, year]
+      properties:
+        vin:
+          $ref: "#/components/schemas/Vehicle/properties/vin"
+        make:
+          $ref: "#/components/schemas/Vehicle/properties/make"
+        model:
+          $ref: "#/components/schemas/Vehicle/properties/model"
+        year:
+          $ref: "#/components/schemas/Vehicle/properties/year"
+        owner_id:
+          $ref: "#/components/schemas/Vehicle/properties/owner_id"
+    VehicleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        make:
+          $ref: "#/components/schemas/Vehicle/properties/make"
+        model:
+          $ref: "#/components/schemas/Vehicle/properties/model"
+        year:
+          $ref: "#/components/schemas/Vehicle/properties/year"
+        owner_id:
+          $ref: "#/components/schemas/Vehicle/properties/owner_id"
+    DeviceCreate:
+      type: object
+      required: [device_id]
+      properties:
+        device_id:
+          $ref: "#/components/schemas/Device/properties/device_id"
+        vehicle_id:
+          $ref: "#/components/schemas/Device/properties/vehicle_id"
+    DeviceUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        vehicle_id:
+          $ref: "#/components/schemas/Device/properties/vehicle_id"
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+    DeviceWithToken:
+      description: Urządzenie razem z jednorazowo pokazanym tokenem.
+      allOf:
+        - $ref: "#/components/schemas/Device"
+        - type: object
+          required: [token]
+          properties:
+            token:
+              type: string
+              description: Token do nagłówka `X-Device-Token`. Nie da się go odczytać ponownie, tylko wydać nowy.
+              examples: [kT3v9mQ2xLwR8pZ0aN5cYhJ7dFbU1eGsVo4iXrW6tAE]
+    PageMeta:
+      type: object
+      required: [total, limit, offset]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Liczba wszystkich elementów (bez paginacji).
+        limit:
+          type: integer
+        offset:
+          type: integer
+    UserList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/User"
+    VehicleList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Vehicle"
+    DeviceList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Device"
