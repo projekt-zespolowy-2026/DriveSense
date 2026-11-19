@@ -106,23 +106,130 @@ components:
             status: 403
             detail: Role driver cannot access this resource.
             instance: /api/v1/trips/42
+    BadRequest:
+      description: Request jest błędny składniowo (np. uszkodzony JSON)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:bad-request"
+            title: Bad Request
+            status: 400
+            detail: Request body is not valid JSON.
+            instance: /api/v1/trips
+    ValidationError:
+      description: Dane są poprawne składniowo, ale łamią reguły (np. zły format VIN). Lista `errors` wskazuje pola.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:validation"
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            instance: /api/v1/trips
+            errors:
+              - field: vin
+                code: invalid_format
+                message: String should match pattern.
+              - field: telemetry[1].t
+                code: not_continuous
+                message: t must be continuous from 0.
+    NotFound:
+      description: Zasób nie istnieje (albo nie jest widoczny dla tego użytkownika).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:not-found"
+            title: Not Found
+            status: 404
+            detail: Trip 42 does not exist.
+            instance: /api/v1/trips/42
+    Conflict:
+      description: Operacja koliduje z aktualnym stanem (np. e-mail użytkownika już istnieje).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:conflict"
+            title: Conflict
+            status: 409
+            detail: User with this email already exists.
+            instance: /api/v1/users
+    InternalServerError:
+      description: Nieoczekiwany błąd serwera. `trace_id` pozwala znaleźć go w logach.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:internal"
+            title: Internal Server Error
+            status: 500
+            detail: Unexpected error.
+            instance: /api/v1/trips
+            trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
 
   schemas:
-    # wersja minimalna
     Problem:
       type: object
-      description: Błąd w formacie RFC 9457 (application/problem+json).
+      description: |
+        Wspólny format błędu (RFC 9457, następca RFC 7807),
+        typ `application/problem+json`. Klienci rozpoznają błąd po `type`
+        i `status`, a nie po tekście `detail`. Duplikat ingestu trasy
+        to nie błąd: zwraca 200.
+
+        | Sytuacja | status | type (urn:projekt-zespolowy:problem:...) |
+        | --- | --- | --- |
+        | błędny request | 400 | `bad-request` |
+        | brak autoryzacji | 401 | `unauthorized` |
+        | brak dostępu | 403 | `forbidden` |
+        | brak zasobu | 404 | `not-found` |
+        | konflikt | 409 | `conflict` |
+        | błędne dane | 422 | `validation` |
+        | błąd serwera | 500 | `internal` |
       required: [type, title, status]
       properties:
         type:
           type: string
-          description: Stabilny identyfikator typu błędu; klienci rozgałęziają się po nim.
+          description: Stabilny identyfikator typu błędu w formie URN.
+          examples:
+            - "urn:projekt-zespolowy:problem:validation"
         title:
           type: string
+          description: Krótki opis typu błędu, taki sam dla wszystkich błędów danego typu.
         status:
           type: integer
+          description: Kod statusu HTTP.
         detail:
           type: string
+          description: Opis tego konkretnego wystąpienia błędu.
         instance:
           type: string
-          description: Ścieżka requestu, którego dotyczy błąd
+          description: Ścieżka requestu, którego dotyczy błąd.
+        errors:
+          type: array
+          description: Błędy pól; występuje przy walidacji (422).
+          items:
+            $ref: "#/components/schemas/FieldError"
+        trace_id:
+          type: string
+          description: Identyfikator do szukania błędu w logach (opcjonalny).
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          description: Ścieżka do pola, np. `vin` albo `telemetry[1].t`.
+        code:
+          type: string
+          description: Stabilny kod błędu pola, np. `invalid_format`.
+        message:
+          type: string
+          description: Opis dla człowieka.
