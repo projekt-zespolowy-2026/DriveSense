@@ -47,7 +47,7 @@ components:
 
         ```json
         {
-          "sub": "id_17",
+          "sub": "17",
           "role": "mechanic",
           "type": "access",
           "iat": 1795082400,
@@ -73,6 +73,7 @@ components:
     Unauthorized:
       description: |
         Brak tokenu, token niepoprawny, wygasły albo nie tego typu
+        (np. token użytkownika użyty jako token urządzenia).
       headers:
         WWW-Authenticate:
           description: |
@@ -176,6 +177,7 @@ components:
             trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
 
   schemas:
+    # Problemy (format błędów API, RFC 9457)
     Problem:
       type: object
       description: |
@@ -233,3 +235,264 @@ components:
         message:
           type: string
           description: Opis dla człowieka.
+
+    # Słowniki (wartości z docs/adr/database.md)
+    UserRole:
+      type: string
+      enum: [driver, mechanic, admin]
+      description: Rola użytkownika, egzekwowana na backendzie.
+    UserStatus:
+      type: string
+      enum: [active, disabled]
+    DeviceStatus:
+      type: string
+      enum: [active, revoked]
+      description: "`revoked` oznacza odwołany token urządzenia (ingest zwraca 403)."
+    TripSource:
+      type: string
+      enum: [device, import_json, import_csv]
+      description: Skąd pochodzi trasa. `device` to ingest z ESP32.
+    DtcSeverity:
+      type: string
+      enum: [critical, moderate, info]
+
+    # Encje, pola wrażliwe (password_hash, token_hash) nigdy nie są zwracane
+    User:
+      type: object
+      required: [id, email, role, status, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [17]
+        email:
+          type: string
+          format: email
+          description: Zapisywany małymi literami.
+          examples: [jan.kowalski@example.com]
+        role:
+          $ref: "#/components/schemas/UserRole"
+        status:
+          $ref: "#/components/schemas/UserStatus"
+        created_at:
+          type: string
+          format: date-time
+          examples: ["2026-11-01T09:00:00Z"]
+    Vehicle:
+      type: object
+      required: [id, vin, make, model, year, owner_id]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [3]
+        vin:
+          type: string
+          pattern: "^[A-HJ-NPR-Z0-9]{17}$"
+          description: 17 znaków bez liter I, O, Q.
+          examples: [WVGZZZ1TZ6W121203]
+        make:
+          type: string
+          examples: [Volkswagen]
+        model:
+          type: string
+          examples: [Touran]
+        year:
+          type: integer
+          examples: [2006]
+        owner_id:
+          type: [integer, "null"]
+          format: int64
+          description: Właściciel pojazdu (User); `null`, gdy nieprzypisany.
+          examples: [17]
+    Device:
+      type: object
+      description: Urządzenie ESP32. Token urządzenia nie jest nigdy zwracany (poza chwilą jego wydania).
+      required: [id, device_id, vehicle_id, status, last_seen_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [1]
+        device_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Identyfikator urządzenia wysyłany w payloadzie ingestu.
+          examples: [ESP32]
+        vehicle_id:
+          type: [integer, "null"]
+          format: int64
+          description: Przypisany pojazd, bez niego ingest jest odrzucany (403).
+          examples: [3]
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        last_seen_at:
+          type: [string, "null"]
+          format: date-time
+          description: Czas ostatniego udanego ingestu; `null`, jeśli jeszcze nie było.
+          examples: ["2026-11-01T11:06:41Z"]
+    TelemetrySample:
+      type: object
+      description: Jedna próbka telemetrii (częstotliwość ok. 1 Hz).
+      required: [t, rpm, speed, coolant_temp, load]
+      properties:
+        t:
+          type: integer
+          minimum: 0
+          description: Sekundy od `start_time` trasy; kolejne próbki mają t = 0, 1, 2, ...
+          examples: [1]
+        rpm:
+          type: integer
+          minimum: 0
+          description: Obroty silnika, obr./min.
+          examples: [248]
+        speed:
+          type: integer
+          minimum: 0
+          description: Prędkość, km/h.
+          examples: [0]
+        coolant_temp:
+          type: integer
+          description: Temperatura płynu chłodzącego, °C. Wartości skrajne (-40, >= 120) oznaczają błąd czujnika.
+          examples: [42]
+        load:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Obciążenie silnika w %
+          examples: [96]
+    Trip:
+      type: object
+      description: Metadane trasy. Próbki telemetrii pobiera się osobno.
+      required:
+        [
+          id,
+          device_id,
+          vehicle_id,
+          vin,
+          start_time,
+          end_time,
+          source,
+          dtc_codes,
+          created_at,
+        ]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [1]
+        device_id:
+          type: string
+          examples: [ESP32]
+        vehicle_id:
+          type: [integer, "null"]
+          format: int64
+          examples: [3]
+        vin:
+          type: [string, "null"]
+          pattern: "^[A-HJ-NPR-Z0-9]{17}$"
+          examples: [WVGZZZ1TZ6W121203]
+        start_time:
+          type: string
+          format: date-time
+          examples: ["2026-11-01T11:01:40Z"]
+        end_time:
+          type: string
+          format: date-time
+          description: Nie wcześniej niż `start_time`.
+          examples: ["2026-11-01T11:06:40Z"]
+        source:
+          $ref: "#/components/schemas/TripSource"
+        dtc_codes:
+          type: array
+          description: Aktywne kody DTC; pusta lista oznacza brak usterek.
+          items:
+            type: string
+            pattern: "^P[0-9]{4}$"
+          examples: [[]]
+        created_at:
+          type: string
+          format: date-time
+          examples: ["2026-11-01T11:06:41Z"]
+    DtcCode:
+      type: object
+      description: Wpis katalogu kodów usterek (DTC).
+      required: [code, description_pl, severity, driver_advice]
+      properties:
+        code:
+          type: string
+          pattern: "^P[0-9]{4}$"
+          examples: [P0115]
+        description_pl:
+          type: string
+          examples: [Awaria obwodu czujnika temperatury płynu chłodzącego]
+        severity:
+          $ref: "#/components/schemas/DtcSeverity"
+        driver_advice:
+          type: string
+          description: Uproszczona wskazówka dla kierowcy.
+        mechanic_advice:
+          type: string
+          description: Wskazówka diagnostyczna; zwracana tylko roli `mechanic` i `admin`.
+    HealthPenalty:
+      type: object
+      description: Jedna kara naliczona w Health Score
+      required: [rule, points, description]
+      properties:
+        rule:
+          type: string
+          description: Identyfikator reguły, np. `dtc_critical`.
+        points:
+          type: integer
+          minimum: 0
+          description: Ile punktów odjęto od 100.
+        description:
+          type: string
+    HealthAnomaly:
+      type: object
+      description: Próbka uznana za anomalię przez model
+      required: [sample_index, score]
+      properties:
+        sample_index:
+          type: integer
+          minimum: 0
+          description: Indeks próbki, czyli jej `t`.
+        score:
+          type: number
+          description: Wynik modelu anomalii; im niższy, tym bardziej nietypowa próbka.
+    HealthReport:
+      type: object
+      description: Wynik analizy trasy. Jedna trasa ma co najwyżej jeden raport.
+      required:
+        [id, trip_id, score, penalties, anomalies, model_version, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [2]
+        trip_id:
+          type: integer
+          format: int64
+          examples: [2]
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Health Score, 100 to brak zastrzeżeń.
+          examples: [55]
+        penalties:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthPenalty"
+        anomalies:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthAnomaly"
+        model_version:
+          type: string
+          examples: [heuristic-v1]
+        created_at:
+          type: string
+          format: date-time
+          examples: ["2026-11-02T11:06:42Z"]
