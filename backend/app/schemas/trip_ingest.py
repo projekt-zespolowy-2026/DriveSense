@@ -24,8 +24,8 @@ class TelemetrySample(BaseModel):
 
 class TripIngest(BaseModel):
     device_id: Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
     ]
     vin: Annotated[str, StringConstraints(pattern=VIN_PATTERN)] | None = None
     start_time: AwareDatetime
@@ -63,7 +63,6 @@ class TripIngest(BaseModel):
             msg = "end_time must be greater than or equal to start_time"
             raise ValueError(msg)
         return value
-
 
     @field_validator("telemetry")
     @classmethod

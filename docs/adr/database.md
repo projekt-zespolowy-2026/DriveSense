@@ -77,7 +77,7 @@ Usuwanie:
 
 - `RESTRICT`: `users` → `vehicles`, `vehicles` → `devices`, `vehicles` → `trips`, `devices` → `trips`, `dtc_catalog` → `trip_dtc`.
 - `CASCADE`: `trips` → `telemetry_samples`, `trips` → `trip_dtc`, `trips` → `health_reports`.
-- Użytkowników i urządzenia dezaktywujemy (`status`), nie usuwamy.
+- Użytkowników, pojazdy i urządzenia dezaktywujemy (`status`), nie usuwamy.
 
 Indeksy nieunikalne:
 
@@ -89,6 +89,7 @@ Indeksy nieunikalne:
 
 - `users.role`: `driver`, `mechanic`, `admin`
 - `users.status`: `active`, `disabled`
+- `vehicles.status`: `active`, `inactive`
 - `devices.status`: `active`, `revoked`
 - `trips.source`: `device`, `import_json`, `import_csv`
 - `dtc_catalog.severity`: `critical`, `moderate`, `info`
