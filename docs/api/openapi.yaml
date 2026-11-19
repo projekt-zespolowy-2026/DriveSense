@@ -520,6 +520,43 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/TripIngest"
+            examples:
+              healthy:
+                summary: Zdrowa trasa, bez DTC (skrót)
+                description: |
+                  Początek `data/trips/trip_healthy.json`. Pełna trasa ma 300 próbek (t = 0...299),
+                  tu są tylko pierwsze trzy. Prawdziwy request nie może pomijać próbek.
+                value:
+                  device_id: ESP32
+                  vin: WVGZZZ1TZ6W121203
+                  start_time: "2026-11-01T11:01:40Z"
+                  end_time: "2026-11-01T11:06:40Z"
+                  dtc_codes: []
+                  telemetry:
+                    - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
+                    - { t: 1, rpm: 248, speed: 0, coolant_temp: 42, load: 96 }
+                    - { t: 2, rpm: 256, speed: 0, coolant_temp: 42, load: 92 }
+              fault_p0115:
+                summary: Trasa z P0115 i skokami temperatury (skrót)
+                description: |
+                  Fragment `data/trips/trip_fault_p0115.json`. Od t = 181 `coolant_temp` skacze
+                  między -40 a 125 (uszkodzony czujnik). Pełna trasa ma 300 próbek, tu są
+                  początek i kilka próbek wokół pierwszych skoków (t pomija wartości między
+                  2 a 180 i między 181 a 188). Prawdziwy request nie może pomijać próbek.
+                value:
+                  device_id: ESP32
+                  vin: WVGZZZ1TZ6W121203
+                  start_time: "2026-11-02T11:01:40Z"
+                  end_time: "2026-11-02T11:06:40Z"
+                  dtc_codes: [P0115]
+                  telemetry:
+                    - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
+                    - { t: 1, rpm: 237, speed: 0, coolant_temp: 42, load: 96 }
+                    - { t: 2, rpm: 251, speed: 0, coolant_temp: 42, load: 93 }
+                    - { t: 180, rpm: 1877, speed: 76, coolant_temp: 57, load: 49 }
+                    - { t: 181, rpm: 1867, speed: 75, coolant_temp: -40, load: 55 }
+                    - { t: 188, rpm: 1879, speed: 76, coolant_temp: 125, load: 50 }
+                    - { t: 189, rpm: 1874, speed: 76, coolant_temp: -40, load: 53 }
       responses:
         "200":
           description: "Trasa już istniała, nic nie zapisano (`duplicate: true`)."
