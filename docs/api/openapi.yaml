@@ -1,0 +1,126 @@
+openapi: 3.1.0
+
+info:
+  title: DriveSense API
+  version: 1.0.0
+  description: |
+    API systemu telemetrii i diagnostyki pojazdu. To jest źródło prawdy dla
+    backendu i frontendu (zasady zmian: docs/adr/contract-versioning.md).
+
+    ## Autoryzacja
+    Dwie niezależne metody (szczegóły: docs/adr/auth.md):
+
+    - `BearerAuth` - JWT użytkownika (panel webowy), nagłówek `Authorization: Bearer <access_token>`.
+    - `DeviceToken` - token urządzenia ESP32, nagłówek `X-Device-Token: <token>`.
+
+    Żadna z metod nie zastępuje drugiej. Token urządzenia działa tylko na
+    `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
+    logowaniem i odświeżaniem tokenu, które są publiczne (`security: []`).
+
+servers:
+  - url: /api/v1
+    description: Ścieżki są względne (same-origin), pełny adres to /api/v1/<ścieżka>.
+
+security:
+  - BearerAuth: []
+
+paths: {}
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token JWT (HS256, ważny 15 minut) z claimami `sub`, `role`, `type`,
+        `iat`, `exp`. Backend odrzuca token o `type` innym niż `access`.
+        Role: `driver`, `mechanic`, `admin`.
+
+        Nagłówek requestu:
+
+        ```
+        Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        ```
+
+        Przykładowa zawartość (payload):
+
+        ```json
+        {
+          "sub": "id_17",
+          "role": "mechanic",
+          "type": "access",
+          "iat": 1795082400,
+          "exp": 1795083300
+        }
+        ```
+    DeviceToken:
+      type: apiKey
+      in: header
+      name: X-Device-Token
+      description: |
+        Losowy, nieprzezroczysty token urządzenia (256 bitów), wydawany przez
+        administratora i pokazywany tylko raz. Akceptowany wyłącznie na
+        `POST /trips`. Nie daje dostępu do endpointów użytkownika.
+
+        Nagłówek requestu (43 znaki):
+
+        ```
+        X-Device-Token: kT3v9mQ2xLwR8pZ0aN5cYhJ7dFbU1eGsVo4iXrW6tAE
+        ```
+
+  responses:
+    Unauthorized:
+      description: |
+        Brak tokenu, token niepoprawny, wygasły albo nie tego typu
+      headers:
+        WWW-Authenticate:
+          description: wymagana metoda uwierzytelnienia
+          schema:
+            type: string
+            examples:
+              - Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:unauthorized"
+            title: Unauthorized
+            status: 401
+            detail: Missing or invalid access token.
+            instance: /api/v1/trips
+    Forbidden:
+      description: |
+        Token jest poprawny, ale brakuje uprawnień: zła rola, cudzy zasób,
+        odwołane urządzenie albo `device_id`/`vin` niezgodne z tokenem
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:forbidden"
+            title: Forbidden
+            status: 403
+            detail: Role driver cannot access this resource.
+            instance: /api/v1/trips/42
+
+  schemas:
+    # wersja minimalna
+    Problem:
+      type: object
+      description: Błąd w formacie RFC 9457 (application/problem+json).
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          description: Stabilny identyfikator typu błędu; klienci rozgałęziają się po nim.
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          description: Ścieżka requestu, którego dotyczy błąd
