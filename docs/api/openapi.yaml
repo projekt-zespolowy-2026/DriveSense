@@ -15,7 +15,7 @@ info:
 
     Żadna z metod nie zastępuje drugiej. Token urządzenia działa tylko na
     `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
-    logowaniem i odświeżaniem tokenu, które są publiczne (`security: []`).
+    logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
 
 servers:
   - url: /api/v1
@@ -26,7 +26,7 @@ security:
 
 tags:
   - name: auth
-    description: Logowanie i odświeżanie sesji.
+    description: Logowanie, odświeżanie i kończenie sesji.
   - name: users
     description: Dane bieżącego użytkownika i zarządzanie kontami (admin).
   - name: vehicles
@@ -106,6 +106,28 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Wylogowanie
+      description: |
+        Usuwa ciasteczko `refresh_token` (ustawia `Max-Age=0`), bo JavaScript nie może
+        skasować ciasteczka `httpOnly`. Access token klient po prostu wyrzuca z pamięci,
+        serwer go nie unieważnia (działa do końca swoich 15 minut). Nie wymaga Bearer,
+        więc działa także po wygaśnięciu access tokenu.
+
+        **Rola:** brak, operacja publiczna.
+      security: []
+      responses:
+        "204":
+          description: Wylogowano, także wtedy, gdy ciasteczka nie było.
+          headers:
+            Set-Cookie:
+              description: "`refresh_token=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/`"
+              schema:
+                type: string
 
   /users/me:
     get:
@@ -288,7 +310,8 @@ paths:
       operationId: getVehicle
       summary: Szczegóły pojazdu
       description: |
-        Driver może pobrać tylko własny pojazd, cudzy daje 403.
+        Driver może pobrać tylko własny pojazd. Cudzy daje 404, tak samo jak pojazd,
+        który nie istnieje, żeby nie ujawniać cudzych identyfikatorów.
 
         **Rola:** driver (własny), mechanic, admin.
       responses:
@@ -300,8 +323,6 @@ paths:
                 $ref: "#/components/schemas/Vehicle"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
@@ -310,6 +331,7 @@ paths:
       summary: Zmiana danych lub właściciela pojazdu
       description: |
         Pominięte pola zostają bez zmian. VIN jest stały. Ustawienie `owner_id` przypisuje pojazd.
+        Pojazdów się nie usuwa, tylko ustawia `status: inactive`.
 
         **Rola:** admin.
       requestBody:
@@ -577,7 +599,7 @@ components:
             instance: /api/v1/trips
     Forbidden:
       description: |
-        Token jest poprawny, ale brakuje uprawnień: zła rola, cudzy zasób,
+        Token jest poprawny, ale brakuje uprawnień: zła rola,
         odwołane urządzenie albo `device_id`/`vin` niezgodne z tokenem
       content:
         application/problem+json:
@@ -730,6 +752,10 @@ components:
       type: string
       enum: [active, revoked]
       description: "`revoked` oznacza odwołany token urządzenia (ingest zwraca 403)."
+    VehicleStatus:
+      type: string
+      enum: [active, inactive]
+      description: Pojazdów się nie usuwa, wyłączony pojazd ma status `inactive`.
     TripSource:
       type: string
       enum: [device, import_json, import_csv]
@@ -762,7 +788,7 @@ components:
           examples: ["2026-11-01T09:00:00Z"]
     Vehicle:
       type: object
-      required: [id, vin, make, model, year, owner_id]
+      required: [id, vin, make, model, year, owner_id, status]
       properties:
         id:
           type: integer
@@ -787,6 +813,8 @@ components:
           format: int64
           description: Właściciel pojazdu (User); `null`, gdy nieprzypisany.
           examples: [17]
+        status:
+          $ref: "#/components/schemas/VehicleStatus"
     Device:
       type: object
       description: Urządzenie ESP32. Token urządzenia nie jest nigdy zwracany (poza chwilą jego wydania).
@@ -1057,6 +1085,8 @@ components:
           $ref: "#/components/schemas/Vehicle/properties/year"
         owner_id:
           $ref: "#/components/schemas/Vehicle/properties/owner_id"
+        status:
+          $ref: "#/components/schemas/VehicleStatus"
     DeviceCreate:
       type: object
       required: [device_id]

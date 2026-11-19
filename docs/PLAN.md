@@ -72,7 +72,7 @@ RBAC egzekwowany wyłącznie na backendzie. Frontend jedynie ukrywa niedostępne
 | Encja | Kluczowe pola |
 | --- | --- |
 | `users` | `id`, `email`, `password_hash`, `role`, `created_at` |
-| `vehicles` | `id`, `vin`, `make`, `model`, `year`, `owner_id` |
+| `vehicles` | `id`, `vin`, `make`, `model`, `year`, `owner_id`, `status` |
 | `devices` | `id`, `device_id`, `vehicle_id`, `token_hash`, `status`, `last_seen_at` |
 | `trips` | `id`, `device_id`, `vehicle_id`, `vin`, `start_time`, `end_time`, `source`, `created_at` |
 | `telemetry_samples` | `id`, `trip_id`, `t`, `rpm`, `speed`, `coolant_temp`, `load` |
