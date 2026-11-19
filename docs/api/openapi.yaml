@@ -75,7 +75,9 @@ components:
         Brak tokenu, token niepoprawny, wygasły albo nie tego typu
       headers:
         WWW-Authenticate:
-          description: wymagana metoda uwierzytelnienia
+          description: |
+            Zwracany tylko dla operacji z `BearerAuth`. Dla operacji z `DeviceToken`
+            (`POST /trips`) odpowiedź 401 nie zawiera tego nagłówka
           schema:
             type: string
             examples:
