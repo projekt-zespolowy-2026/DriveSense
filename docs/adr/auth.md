@@ -10,7 +10,7 @@ Wymagania: uwierzytelnianie użytkowników przez JWT z tokenem dostępowym i od�
 
 ### Użytkownicy i tokeny
 
-- Użytkowników tworzy administrator. W MVP nie ma publicznej rejestracji, samoobsługowego resetu hasła, weryfikacji e-mail, 2FA ani logowania społecznościowego.
+- Użytkowników tworzy administrator. Endpoint `POST /auth/register` jest w kontrakcie tylko na zapas (tworzy rolę `driver`) i w MVP nie jest używany. W MVP nie ma też samoobsługowego resetu hasła, weryfikacji e-mail, 2FA ani logowania społecznościowego.
 - Token dostępowy to JWT podpisany HS256, ważny 15 minut. Token odświeżający to JWT ważny 7 dni.
 - Sekret HS256 pochodzi z env i ma co najmniej 32 bajty; rotacja sekretu należy do F6.
 - Tokeny są przekazywane jako `Authorization: Bearer <access_token>`.
@@ -67,7 +67,7 @@ Wymagania: uwierzytelnianie użytkowników przez JWT z tokenem dostępowym i od�
 
 ### Poza zakresem MVP
 
-Publiczna rejestracja, samoobsługowy reset i zmiana hasła, weryfikacja e-mail, 2FA, logowanie społecznościowe, rate limiting logowania, blokada konta, audit log, natychmiastowe unieważnianie tokenów oraz automatyczne wygasanie tokenów urządzeń. Te elementy są bramką F6 przed publicznym wdrożeniem.
+Włączenie publicznej rejestracji (`POST /auth/register` jest zarezerwowany w kontrakcie), samoobsługowy reset i zmiana hasła, weryfikacja e-mail, 2FA, logowanie społecznościowe, rate limiting logowania, blokada konta, audit log, natychmiastowe unieważnianie tokenów oraz automatyczne wygasanie tokenów urządzeń. Te elementy są bramką F6 przed publicznym wdrożeniem.
 
 **Rozważone odrzucone opcje:** sesje cookie dla użytkowników (wymagają stanu serwera i CSRF, ale nie dają przewagi w API); nieprzezroczysty refresh token w bazie (umożliwia natychmiastowe unieważnienie, ale dodaje tabelę i stan; w MVP wybieramy stateless JWT zgodnie z `PLAN.md`); przechowywanie tokenów w `localStorage` (prostsze, ale podatne na XSS); bcrypt lub PBKDF2 (dojrzałe, ale słabiej odporne na ataki sprzętowe niż Argon2id); JWT jako token urządzenia (utrudnia unieważnienie i nie wnosi potrzebnych claimów); Argon2id dla tokenów urządzeń (niepotrzebny koszt przy 256-bitowej entropii); zaufanie `device_id`/`vin` z payloadu (pozwala podszyć się pod inne urządzenie lub pojazd); rate limiting i blokada konta w MVP (odłożone do F6, gdzie pojawia się publiczny hosting); osobne subdomeny dla frontendu i API (więcej CORS, cookie i CSRF; wybieramy same-origin).
 

@@ -49,7 +49,8 @@ paths:
       description: |
         Sprawdza e-mail i hasło. Access token wraca w treści odpowiedzi, a refresh token
         w ciasteczku `refresh_token` (httpOnly, Secure, SameSite=Lax), którego JavaScript
-        nie czyta. Publicznej rejestracji nie ma: konta zakłada administrator (`POST /users`).
+        nie czyta. W MVP konta zakłada administrator (`POST /users`), samodzielna rejestracja
+        (`POST /auth/register`) jest tylko zarezerwowana na przyszłość.
 
         **Rola:** brak, operacja publiczna.
       security: []
@@ -79,6 +80,40 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Rejestracja konta (na zapas)
+      description: |
+        **Endpoint dodany na zapas.** W MVP nie jest używany: panel go nie wywołuje, a konta
+        zakłada administrator (`POST /users`). Zanim zostanie włączony publicznie, potrzebuje
+        rate limitingu i weryfikacji e-mail (bramka F6, `docs/adr/auth.md`).
+
+        Zawsze tworzy konto z rolą `driver`, rola nie jest częścią żądania. Nie loguje:
+        po rejestracji trzeba wywołać `POST /auth/login`.
+
+        **Rola:** brak, operacja publiczna.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Konto utworzone (rola `driver`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/ValidationError"
   /auth/refresh:
@@ -177,7 +212,8 @@ paths:
       operationId: createUser
       summary: Utworzenie użytkownika
       description: |
-        Konto zakłada administrator, nie ma samodzielnej rejestracji.
+        W MVP konta zakłada administrator. Samodzielna rejestracja (`POST /auth/register`)
+        jest tylko zarezerwowana na przyszłość i zawsze tworzy rolę `driver`.
 
         **Rola:** admin.
       requestBody:
@@ -553,10 +589,34 @@ paths:
                     - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
                     - { t: 1, rpm: 237, speed: 0, coolant_temp: 42, load: 96 }
                     - { t: 2, rpm: 251, speed: 0, coolant_temp: 42, load: 93 }
-                    - { t: 180, rpm: 1877, speed: 76, coolant_temp: 57, load: 49 }
-                    - { t: 181, rpm: 1867, speed: 75, coolant_temp: -40, load: 55 }
-                    - { t: 188, rpm: 1879, speed: 76, coolant_temp: 125, load: 50 }
-                    - { t: 189, rpm: 1874, speed: 76, coolant_temp: -40, load: 53 }
+                    - {
+                        t: 180,
+                        rpm: 1877,
+                        speed: 76,
+                        coolant_temp: 57,
+                        load: 49,
+                      }
+                    - {
+                        t: 181,
+                        rpm: 1867,
+                        speed: 75,
+                        coolant_temp: -40,
+                        load: 55,
+                      }
+                    - {
+                        t: 188,
+                        rpm: 1879,
+                        speed: 76,
+                        coolant_temp: 125,
+                        load: 50,
+                      }
+                    - {
+                        t: 189,
+                        rpm: 1874,
+                        speed: 76,
+                        coolant_temp: -40,
+                        load: 53,
+                      }
       responses:
         "200":
           description: "Trasa już istniała, nic nie zapisano (`duplicate: true`)."
@@ -1363,6 +1423,15 @@ components:
           type: integer
           description: Ważność access tokenu w sekundach.
           examples: [900]
+    RegisterRequest:
+      type: object
+      description: Samodzielna rejestracja. Rola nie jest podawana, konto dostaje `driver`.
+      required: [email, password]
+      properties:
+        email:
+          $ref: "#/components/schemas/UserCreate/properties/email"
+        password:
+          $ref: "#/components/schemas/UserCreate/properties/password"
     UserCreate:
       type: object
       required: [email, password, role]
