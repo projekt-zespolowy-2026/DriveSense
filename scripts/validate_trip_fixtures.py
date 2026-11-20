@@ -1,6 +1,3 @@
-# automatyczna walidacja plików fixture
-# python scripts/validate_trip_fixtures.py
-
 from __future__ import annotations
 
 import argparse

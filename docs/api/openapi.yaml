@@ -1,0 +1,1638 @@
+openapi: 3.1.0
+
+info:
+  title: DriveSense API
+  version: 1.0.0
+  description: |
+    API systemu telemetrii i diagnostyki pojazdu. To jest źródło prawdy dla
+    backendu i frontendu (zasady zmian: docs/adr/contract-versioning.md).
+
+    ## Autoryzacja
+    Dwie niezależne metody (szczegóły: docs/adr/auth.md):
+
+    - `BearerAuth` - JWT użytkownika (panel webowy), nagłówek `Authorization: Bearer <access_token>`.
+    - `DeviceToken` - token urządzenia ESP32, nagłówek `X-Device-Token: <token>`.
+
+    Żadna z metod nie zastępuje drugiej. Token urządzenia działa tylko na
+    `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
+    logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
+
+servers:
+  - url: /api/v1
+    description: Ścieżki są względne (same-origin), pełny adres to /api/v1/<ścieżka>.
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: auth
+    description: Logowanie, odświeżanie i kończenie sesji.
+  - name: users
+    description: Dane bieżącego użytkownika i zarządzanie kontami (admin).
+  - name: vehicles
+    description: Pojazdy. Kierowca widzi tylko własne, mechanik i admin wszystkie.
+  - name: devices
+    description: Urządzenia ESP32 i ich tokeny (admin).
+  - name: trips
+    description: Ingest i import tras oraz odczyt tras i telemetrii.
+  - name: dtc
+    description: Katalog kodów usterek (DTC) z opisami i wskazówkami.
+  - name: health
+    description: Raport Health Score i anomalii dla trasy.
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Logowanie
+      description: |
+        Sprawdza e-mail i hasło. Access token wraca w treści odpowiedzi, a refresh token
+        w ciasteczku `refresh_token` (httpOnly, Secure, SameSite=Lax), którego JavaScript
+        nie czyta. W MVP konta zakłada administrator (`POST /users`), samodzielna rejestracja
+        (`POST /auth/register`) jest tylko zarezerwowana na przyszłość.
+
+        **Rola:** brak, operacja publiczna.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Zalogowano.
+          headers:
+            Set-Cookie:
+              description: "`refresh_token=<jwt>; HttpOnly; Secure; SameSite=Lax; Path=/` (7 dni)."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Zły e-mail lub hasło albo konto ma status `disabled`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Rejestracja konta (na zapas)
+      description: |
+        **Endpoint dodany na zapas.** W MVP nie jest używany: panel go nie wywołuje, a konta
+        zakłada administrator (`POST /users`). Zanim zostanie włączony publicznie, potrzebuje
+        rate limitingu i weryfikacji e-mail (bramka F6, `docs/adr/auth.md`).
+
+        Zawsze tworzy konto z rolą `driver`, rola nie jest częścią żądania. Nie loguje:
+        po rejestracji trzeba wywołać `POST /auth/login`.
+
+        **Rola:** brak, operacja publiczna.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Konto utworzone (rola `driver`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshToken
+      summary: Odświeżenie access tokenu
+      description: |
+        Na podstawie ciasteczka `refresh_token` wydaje nowy access token z aktualną rolą
+        użytkownika. Nie przedłuża sesji: refresh token działa do końca swoich 7 dni.
+
+        **Rola:** brak, operacja publiczna (wymaga ciasteczka z refresh tokenem).
+      security: []
+      parameters:
+        - name: refresh_token
+          in: cookie
+          required: true
+          description: Refresh token ustawiony przy logowaniu.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Nowy access token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessTokenResponse"
+        "401":
+          description: Brak, zły lub wygasły refresh token albo użytkownik jest `disabled` lub usunięty.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Wylogowanie
+      description: |
+        Usuwa ciasteczko `refresh_token` (ustawia `Max-Age=0`), bo JavaScript nie może
+        skasować ciasteczka `httpOnly`. Access token klient po prostu wyrzuca z pamięci,
+        serwer go nie unieważnia (działa do końca swoich 15 minut). Nie wymaga Bearer,
+        więc działa także po wygaśnięciu access tokenu.
+
+        **Rola:** brak, operacja publiczna.
+      security: []
+      responses:
+        "204":
+          description: Wylogowano, także wtedy, gdy ciasteczka nie było.
+          headers:
+            Set-Cookie:
+              description: "`refresh_token=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/`"
+              schema:
+                type: string
+
+  /users/me:
+    get:
+      tags: [users]
+      operationId: getCurrentUser
+      summary: Dane zalogowanego użytkownika
+      description: |
+        **Rola:** każdy zalogowany użytkownik (driver, mechanic, admin).
+      responses:
+        "200":
+          description: Użytkownik z tokenu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Lista użytkowników
+      description: |
+        **Rola:** admin.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Strona użytkowników.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Utworzenie użytkownika
+      description: |
+        W MVP konta zakłada administrator. Samodzielna rejestracja (`POST /auth/register`)
+        jest tylko zarezerwowana na przyszłość i zawsze tworzy rolę `driver`.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreate"
+      responses:
+        "201":
+          description: Użytkownik utworzony.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /users/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Szczegóły użytkownika
+      description: |
+        **Rola:** admin.
+      responses:
+        "200":
+          description: Użytkownik.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Zmiana roli lub statusu użytkownika
+      description: |
+        Pominięte pola zostają bez zmian. Użytkowników się nie usuwa, tylko ustawia
+        `status: disabled`. Nowa rola zadziała od następnego access tokenu (do 15 minut).
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Zaktualizowany użytkownik.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /vehicles:
+    get:
+      tags: [vehicles]
+      operationId: listVehicles
+      summary: Lista pojazdów
+      description: |
+        Zakres zależy od roli: driver widzi tylko własne pojazdy, mechanic i admin wszystkie.
+
+        **Rola:** driver, mechanic, admin.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Strona pojazdów w zakresie roli.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [vehicles]
+      operationId: createVehicle
+      summary: Dodanie pojazdu
+      description: |
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleCreate"
+      responses:
+        "201":
+          description: Pojazd dodany.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /vehicles/{vehicle_id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      tags: [vehicles]
+      operationId: getVehicle
+      summary: Szczegóły pojazdu
+      description: |
+        Driver może pobrać tylko własny pojazd. Cudzy daje 404, tak samo jak pojazd,
+        który nie istnieje, żeby nie ujawniać cudzych identyfikatorów.
+
+        **Rola:** driver (własny), mechanic, admin.
+      responses:
+        "200":
+          description: Pojazd.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [vehicles]
+      operationId: updateVehicle
+      summary: Zmiana danych lub właściciela pojazdu
+      description: |
+        Pominięte pola zostają bez zmian. VIN jest stały. Ustawienie `owner_id` przypisuje pojazd.
+        Pojazdów się nie usuwa, tylko ustawia `status: inactive`.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleUpdate"
+      responses:
+        "200":
+          description: Zaktualizowany pojazd.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Lista urządzeń
+      description: |
+        **Rola:** admin.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Strona urządzeń.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [devices]
+      operationId: createDevice
+      summary: Rejestracja urządzenia
+      description: |
+        Odpowiedź zawiera token urządzenia. Token jest pokazany tylko tu, w bazie zostaje jego hash.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCreate"
+      responses:
+        "201":
+          description: Urządzenie zarejestrowane, z tokenem.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceWithToken"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /devices/{device_pk}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    get:
+      tags: [devices]
+      operationId: getDevice
+      summary: Szczegóły urządzenia
+      description: |
+        **Rola:** admin.
+      responses:
+        "200":
+          description: Urządzenie (bez tokenu).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [devices]
+      operationId: updateDevice
+      summary: Przypisanie pojazdu lub odwołanie urządzenia
+      description: |
+        Pominięte pola zostają bez zmian. `status: revoked` odcina urządzenie od ingestu.
+        Urządzeń się nie usuwa.
+
+        **Rola:** admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUpdate"
+      responses:
+        "200":
+          description: Zaktualizowane urządzenie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /devices/{device_pk}/token:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      tags: [devices]
+      operationId: rotateDeviceToken
+      summary: Wydanie nowego tokenu urządzenia
+      description: |
+        Stary token przestaje działać. Nowy jest pokazany tylko w tej odpowiedzi.
+
+        **Rola:** admin.
+      responses:
+        "200":
+          description: Urządzenie z nowym tokenem.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceWithToken"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /trips:
+    post:
+      tags: [trips]
+      operationId: ingestTrip
+      summary: Przyjęcie trasy z urządzenia
+      description: |
+        Urządzenie ESP32 wysyła całą trasę jednym requestem. Tożsamość urządzenia pochodzi
+        z tokenu, a `device_id` z treści musi się z nim zgadzać. Jeśli jest `vin`, musi pasować
+        do pojazdu przypisanego do urządzenia. Odwołane urządzenie albo urządzenie bez pojazdu
+        dostaje 403.
+
+        **Idempotencja:** trasa jest rozpoznawana po parze `(device_id, start_time)`. Ponowne
+        wysłanie tej samej trasy nie tworzy duplikatu. Zwraca 200 z `duplicate: true` i trasą,
+        która już jest zapisana. Nowa trasa daje 201 z `duplicate: false`.
+
+        **Rola:** brak roli użytkownika, wymagany token urządzenia (`X-Device-Token`).
+        Token użytkownika (Bearer) tu nie działa.
+      security:
+        - DeviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TripIngest"
+            examples:
+              healthy:
+                summary: Zdrowa trasa, bez DTC (skrót)
+                description: |
+                  Początek `data/trips/trip_healthy.json`. Pełna trasa ma 300 próbek (t = 0...299),
+                  tu są tylko pierwsze trzy. Prawdziwy request nie może pomijać próbek.
+                value:
+                  device_id: ESP32
+                  vin: WVGZZZ1TZ6W121203
+                  start_time: "2026-11-01T11:01:40Z"
+                  end_time: "2026-11-01T11:06:40Z"
+                  dtc_codes: []
+                  telemetry:
+                    - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
+                    - { t: 1, rpm: 248, speed: 0, coolant_temp: 42, load: 96 }
+                    - { t: 2, rpm: 256, speed: 0, coolant_temp: 42, load: 92 }
+              fault_p0115:
+                summary: Trasa z P0115 i skokami temperatury (skrót)
+                description: |
+                  Fragment `data/trips/trip_fault_p0115.json`. Od t = 181 `coolant_temp` skacze
+                  między -40 a 125 (uszkodzony czujnik). Pełna trasa ma 300 próbek, tu są
+                  początek i kilka próbek wokół pierwszych skoków (t pomija wartości między
+                  2 a 180 i między 181 a 188). Prawdziwy request nie może pomijać próbek.
+                value:
+                  device_id: ESP32
+                  vin: WVGZZZ1TZ6W121203
+                  start_time: "2026-11-02T11:01:40Z"
+                  end_time: "2026-11-02T11:06:40Z"
+                  dtc_codes: [P0115]
+                  telemetry:
+                    - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
+                    - { t: 1, rpm: 237, speed: 0, coolant_temp: 42, load: 96 }
+                    - { t: 2, rpm: 251, speed: 0, coolant_temp: 42, load: 93 }
+                    - {
+                        t: 180,
+                        rpm: 1877,
+                        speed: 76,
+                        coolant_temp: 57,
+                        load: 49,
+                      }
+                    - {
+                        t: 181,
+                        rpm: 1867,
+                        speed: 75,
+                        coolant_temp: -40,
+                        load: 55,
+                      }
+                    - {
+                        t: 188,
+                        rpm: 1879,
+                        speed: 76,
+                        coolant_temp: 125,
+                        load: 50,
+                      }
+                    - {
+                        t: 189,
+                        rpm: 1874,
+                        speed: 76,
+                        coolant_temp: -40,
+                        load: 53,
+                      }
+      responses:
+        "200":
+          description: "Trasa już istniała, nic nie zapisano (`duplicate: true`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripIngestResult"
+        "201":
+          description: "Trasa zapisana (`duplicate: false`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripIngestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    get:
+      tags: [trips]
+      operationId: listTrips
+      summary: Lista tras
+      description: |
+        Posortowana od najnowszej (`start_time` malejąco). Zakres zależy od roli: driver widzi
+        trasy swoich pojazdów, mechanic i admin wszystkie.
+
+        **Rola:** driver, mechanic, admin.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: vehicle_id
+          in: query
+          description: Tylko trasy tego pojazdu (dla drivera pojazd musi być jego).
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Strona tras w zakresie roli.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /trips/import:
+    post:
+      tags: [trips]
+      operationId: importTrip
+      summary: Import trasy z pliku JSON lub CSV
+      description: |
+        Plik wysyłamy jako treść requestu, a format wskazuje nagłówek `Content-Type`:
+        `application/json` (taki sam obiekt jak przy ingeście) albo `text/csv` (jeden wiersz
+        na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
+        Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
+        `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
+
+        **Rola:** mechanic, admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TripIngest"
+          text/csv:
+            schema:
+              type: string
+              description: |
+                Nagłówek `device_id,vin,start_time,end_time,dtc_codes,t,rpm,speed,coolant_temp,load`,
+                potem po jednym wierszu na próbkę.
+            example: |
+              device_id,vin,start_time,end_time,dtc_codes,t,rpm,speed,coolant_temp,load
+              ESP32,WVGZZZ1TZ6W121203,2026-11-02T11:01:40Z,2026-11-02T11:06:40Z,P0115,0,0,0,42,0
+              ESP32,WVGZZZ1TZ6W121203,2026-11-02T11:01:40Z,2026-11-02T11:06:40Z,P0115,1,237,0,42,96
+      responses:
+        "200":
+          description: "Trasa już istniała, nic nie zapisano (`duplicate: true`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripIngestResult"
+        "201":
+          description: "Trasa zaimportowana (`duplicate: false`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripIngestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "415":
+          description: Nieobsługiwany `Content-Type`, dozwolone są `application/json` i `text/csv`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /trips/{trip_id}:
+    parameters:
+      - $ref: "#/components/parameters/TripId"
+    get:
+      tags: [trips]
+      operationId: getTrip
+      summary: Szczegóły trasy
+      description: |
+        Driver może pobrać tylko trasę swojego pojazdu. Cudza daje 404, tak jak nieistniejąca.
+        Próbki telemetrii pobiera się osobno (`/trips/{trip_id}/telemetry`).
+
+        **Rola:** driver (własna), mechanic, admin.
+      responses:
+        "200":
+          description: Trasa.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trip"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /trips/{trip_id}/telemetry:
+    parameters:
+      - $ref: "#/components/parameters/TripId"
+    get:
+      tags: [trips]
+      operationId: getTripTelemetry
+      summary: Telemetria trasy
+      description: |
+        Bez parametrów zwraca wszystkie próbki. Do wykresów można ograniczyć liczbę punktów:
+
+        - `downsample=n` zwraca co n-tą próbkę, czyli te z `t` równym 0, n, 2n, ...
+        - `max_points=m` dobiera krok tak, by punktów było najwyżej m.
+
+        Podanie obu parametrów naraz to 422. Zakres jak w `GET /trips/{trip_id}`: cudza trasa
+        drivera daje 404.
+
+        **Rola:** driver (własna), mechanic, admin.
+      parameters:
+        - name: downsample
+          in: query
+          description: Zwróć co n-tą próbkę.
+          schema:
+            type: integer
+            minimum: 1
+        - name: max_points
+          in: query
+          description: Najwyżej tyle punktów.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Próbki telemetrii.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelemetryResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /trips/{trip_id}/health:
+    parameters:
+      - $ref: "#/components/parameters/TripId"
+    get:
+      tags: [health]
+      operationId: getTripHealth
+      summary: Raport zdrowia trasy
+      description: |
+        Zwraca Health Score (0-100), listę naliczonych kar, wykryte anomalie i wersję modelu.
+        Raport powstaje po ingeście, więc krótko po wysłaniu trasy może jeszcze nie istnieć.
+        Wtedy odpowiedź to 404, tak samo jak dla trasy nieistniejącej albo cudzej drivera.
+
+        **Rola:** driver (własna trasa), mechanic, admin.
+      responses:
+        "200":
+          description: Raport zdrowia.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /dtc:
+    get:
+      tags: [dtc]
+      operationId: listDtc
+      summary: Katalog kodów DTC
+      description: |
+        Lista wpisów katalogu, rosnąco po `code`. Pole `mechanic_advice` dostają tylko
+        mechanic i admin, dla drivera go nie ma w odpowiedzi.
+
+        **Rola:** driver, mechanic, admin.
+      parameters:
+        - name: severity
+          in: query
+          description: Tylko kody o tej wadze.
+          schema:
+            $ref: "#/components/schemas/DtcSeverity"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Strona katalogu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DtcCodeList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /dtc/{code}:
+    parameters:
+      - $ref: "#/components/parameters/DtcCodeParam"
+    get:
+      tags: [dtc]
+      operationId: getDtc
+      summary: Szczegóły kodu DTC
+      description: |
+        Kod spoza katalogu daje 404. Zakres pól zależy od roli, tak jak w `GET /dtc`.
+
+        **Rola:** driver, mechanic, admin.
+      responses:
+        "200":
+          description: Wpis katalogu.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DtcCode"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token JWT (HS256, ważny 15 minut) z claimami `sub`, `role`, `type`,
+        `iat`, `exp`. Backend odrzuca token o `type` innym niż `access`.
+        Role: `driver`, `mechanic`, `admin`.
+
+        Nagłówek requestu:
+
+        ```
+        Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        ```
+
+        Przykładowa zawartość (payload):
+
+        ```json
+        {
+          "sub": "17",
+          "role": "mechanic",
+          "type": "access",
+          "iat": 1795082400,
+          "exp": 1795083300
+        }
+        ```
+    DeviceToken:
+      type: apiKey
+      in: header
+      name: X-Device-Token
+      description: |
+        Losowy, nieprzezroczysty token urządzenia (256 bitów), wydawany przez
+        administratora i pokazywany tylko raz. Akceptowany wyłącznie na
+        `POST /trips`. Nie daje dostępu do endpointów użytkownika.
+
+        Nagłówek requestu (43 znaki):
+
+        ```
+        X-Device-Token: kT3v9mQ2xLwR8pZ0aN5cYhJ7dFbU1eGsVo4iXrW6tAE
+        ```
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Ile elementów zwrócić.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      description: Ile elementów pominąć od początku.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    VehicleId:
+      name: vehicle_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    DeviceId:
+      name: device_pk
+      in: path
+      required: true
+      description: Klucz główny urządzenia (`Device.id`), a nie jego `device_id`.
+      schema:
+        type: integer
+        format: int64
+    TripId:
+      name: trip_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    DtcCodeParam:
+      name: code
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^P[0-9]{4}$"
+        examples: [P0115]
+
+  responses:
+    Unauthorized:
+      description: |
+        Brak tokenu, token niepoprawny, wygasły albo nie tego typu
+        (np. token użytkownika użyty jako token urządzenia).
+      headers:
+        WWW-Authenticate:
+          description: |
+            Zwracany tylko dla operacji z `BearerAuth`. Dla operacji z `DeviceToken`
+            (`POST /trips`) odpowiedź 401 nie zawiera tego nagłówka
+          schema:
+            type: string
+            examples:
+              - Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:unauthorized"
+            title: Unauthorized
+            status: 401
+            detail: Missing or invalid access token.
+            instance: /api/v1/trips
+    Forbidden:
+      description: |
+        Token jest poprawny, ale brakuje uprawnień: zła rola,
+        odwołane urządzenie albo `device_id`/`vin` niezgodne z tokenem
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:forbidden"
+            title: Forbidden
+            status: 403
+            detail: Role driver cannot access this resource.
+            instance: /api/v1/trips/42
+    BadRequest:
+      description: Request jest błędny składniowo (np. uszkodzony JSON)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:bad-request"
+            title: Bad Request
+            status: 400
+            detail: Request body is not valid JSON.
+            instance: /api/v1/trips
+    ValidationError:
+      description: Dane są poprawne składniowo, ale łamią reguły (np. zły format VIN). Lista `errors` wskazuje pola.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:validation"
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            instance: /api/v1/trips
+            errors:
+              - field: vin
+                code: invalid_format
+                message: String should match pattern.
+              - field: telemetry[1].t
+                code: not_continuous
+                message: t must be continuous from 0.
+    NotFound:
+      description: Zasób nie istnieje (albo nie jest widoczny dla tego użytkownika).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:not-found"
+            title: Not Found
+            status: 404
+            detail: Trip 42 does not exist.
+            instance: /api/v1/trips/42
+    Conflict:
+      description: Operacja koliduje z aktualnym stanem (np. e-mail użytkownika już istnieje).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:conflict"
+            title: Conflict
+            status: 409
+            detail: User with this email already exists.
+            instance: /api/v1/users
+    InternalServerError:
+      description: Nieoczekiwany błąd serwera. `trace_id` pozwala znaleźć go w logach.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:projekt-zespolowy:problem:internal"
+            title: Internal Server Error
+            status: 500
+            detail: Unexpected error.
+            instance: /api/v1/trips
+            trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+
+  schemas:
+    # Problemy (format błędów API, RFC 9457)
+    Problem:
+      type: object
+      description: |
+        Wspólny format błędu (RFC 9457, następca RFC 7807),
+        typ `application/problem+json`. Klienci rozpoznają błąd po `type`
+        i `status`, a nie po tekście `detail`. Duplikat ingestu trasy
+        to nie błąd: zwraca 200.
+
+        | Sytuacja | status | type (urn:projekt-zespolowy:problem:...) |
+        | --- | --- | --- |
+        | błędny request | 400 | `bad-request` |
+        | brak autoryzacji | 401 | `unauthorized` |
+        | brak dostępu | 403 | `forbidden` |
+        | brak zasobu | 404 | `not-found` |
+        | konflikt | 409 | `conflict` |
+        | błędne dane | 422 | `validation` |
+        | błąd serwera | 500 | `internal` |
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          description: Stabilny identyfikator typu błędu w formie URN.
+          examples:
+            - "urn:projekt-zespolowy:problem:validation"
+        title:
+          type: string
+          description: Krótki opis typu błędu, taki sam dla wszystkich błędów danego typu.
+        status:
+          type: integer
+          description: Kod statusu HTTP.
+        detail:
+          type: string
+          description: Opis tego konkretnego wystąpienia błędu.
+        instance:
+          type: string
+          description: Ścieżka requestu, którego dotyczy błąd.
+        errors:
+          type: array
+          description: Błędy pól; występuje przy walidacji (422).
+          items:
+            $ref: "#/components/schemas/FieldError"
+        trace_id:
+          type: string
+          description: Identyfikator do szukania błędu w logach (opcjonalny).
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          description: Ścieżka do pola, np. `vin` albo `telemetry[1].t`.
+        code:
+          type: string
+          description: Stabilny kod błędu pola, np. `invalid_format`.
+        message:
+          type: string
+          description: Opis dla człowieka.
+
+    # Słowniki (wartości z docs/adr/database.md)
+    UserRole:
+      type: string
+      enum: [driver, mechanic, admin]
+      description: Rola użytkownika, egzekwowana na backendzie.
+    UserStatus:
+      type: string
+      enum: [active, disabled]
+    DeviceStatus:
+      type: string
+      enum: [active, revoked]
+      description: "`revoked` oznacza odwołany token urządzenia (ingest zwraca 403)."
+    VehicleStatus:
+      type: string
+      enum: [active, inactive]
+      description: Pojazdów się nie usuwa, wyłączony pojazd ma status `inactive`.
+    TripSource:
+      type: string
+      enum: [device, import_json, import_csv]
+      description: Skąd pochodzi trasa. `device` to ingest z ESP32.
+    DtcSeverity:
+      type: string
+      enum: [critical, moderate, info]
+
+    # Encje, pola wrażliwe (password_hash, token_hash) nigdy nie są zwracane
+    User:
+      type: object
+      required: [id, email, role, status, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [17]
+        email:
+          type: string
+          format: email
+          description: Zapisywany małymi literami.
+          examples: [jan.kowalski@example.com]
+        role:
+          $ref: "#/components/schemas/UserRole"
+        status:
+          $ref: "#/components/schemas/UserStatus"
+        created_at:
+          type: string
+          format: date-time
+          examples: ["2026-11-01T09:00:00Z"]
+    Vehicle:
+      type: object
+      required: [id, vin, make, model, year, owner_id, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [3]
+        vin:
+          type: string
+          pattern: "^[A-HJ-NPR-Z0-9]{17}$"
+          description: 17 znaków bez liter I, O, Q.
+          examples: [WVGZZZ1TZ6W121203]
+        make:
+          type: string
+          examples: [Volkswagen]
+        model:
+          type: string
+          examples: [Touran]
+        year:
+          type: integer
+          examples: [2006]
+        owner_id:
+          type: [integer, "null"]
+          format: int64
+          description: Właściciel pojazdu (User); `null`, gdy nieprzypisany.
+          examples: [17]
+        status:
+          $ref: "#/components/schemas/VehicleStatus"
+    Device:
+      type: object
+      description: Urządzenie ESP32. Token urządzenia nie jest nigdy zwracany (poza chwilą jego wydania).
+      required: [id, device_id, vehicle_id, status, last_seen_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [1]
+        device_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Identyfikator urządzenia wysyłany w payloadzie ingestu.
+          examples: [ESP32]
+        vehicle_id:
+          type: [integer, "null"]
+          format: int64
+          description: Przypisany pojazd, bez niego ingest jest odrzucany (403).
+          examples: [3]
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        last_seen_at:
+          type: [string, "null"]
+          format: date-time
+          description: Czas ostatniego udanego ingestu; `null`, jeśli jeszcze nie było.
+          examples: ["2026-11-01T11:06:41Z"]
+    TelemetrySample:
+      type: object
+      description: Jedna próbka telemetrii (częstotliwość ok. 1 Hz).
+      required: [t, rpm, speed, coolant_temp, load]
+      properties:
+        t:
+          type: integer
+          minimum: 0
+          description: Sekundy od `start_time` trasy; kolejne próbki mają t = 0, 1, 2, ...
+          examples: [1]
+        rpm:
+          type: integer
+          minimum: 0
+          description: Obroty silnika, obr./min.
+          examples: [248]
+        speed:
+          type: integer
+          minimum: 0
+          description: Prędkość, km/h.
+          examples: [0]
+        coolant_temp:
+          type: integer
+          description: Temperatura płynu chłodzącego, °C. Wartości skrajne (-40, >= 120) oznaczają błąd czujnika.
+          examples: [42]
+        load:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Obciążenie silnika w %
+          examples: [96]
+    Trip:
+      type: object
+      description: Metadane trasy. Próbki telemetrii pobiera się osobno.
+      required:
+        [
+          id,
+          device_id,
+          vehicle_id,
+          vin,
+          start_time,
+          end_time,
+          source,
+          dtc_codes,
+          created_at,
+        ]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [1]
+        device_id:
+          type: string
+          examples: [ESP32]
+        vehicle_id:
+          type: [integer, "null"]
+          format: int64
+          examples: [3]
+        vin:
+          type: [string, "null"]
+          pattern: "^[A-HJ-NPR-Z0-9]{17}$"
+          examples: [WVGZZZ1TZ6W121203]
+        start_time:
+          type: string
+          format: date-time
+          examples: ["2026-11-01T11:01:40Z"]
+        end_time:
+          type: string
+          format: date-time
+          description: Nie wcześniej niż `start_time`.
+          examples: ["2026-11-01T11:06:40Z"]
+        source:
+          $ref: "#/components/schemas/TripSource"
+        dtc_codes:
+          type: array
+          description: Aktywne kody DTC; pusta lista oznacza brak usterek.
+          items:
+            type: string
+            pattern: "^P[0-9]{4}$"
+          examples: [[]]
+        created_at:
+          type: string
+          format: date-time
+          examples: ["2026-11-01T11:06:41Z"]
+    DtcCode:
+      type: object
+      description: Wpis katalogu kodów usterek (DTC).
+      required: [code, description_pl, severity, driver_advice]
+      properties:
+        code:
+          type: string
+          pattern: "^P[0-9]{4}$"
+          examples: [P0115]
+        description_pl:
+          type: string
+          examples: [Awaria obwodu czujnika temperatury płynu chłodzącego]
+        severity:
+          $ref: "#/components/schemas/DtcSeverity"
+        driver_advice:
+          type: string
+          description: Uproszczona wskazówka dla kierowcy.
+        mechanic_advice:
+          type: string
+          description: Wskazówka diagnostyczna; zwracana tylko roli `mechanic` i `admin`.
+    HealthPenalty:
+      type: object
+      description: Jedna kara naliczona w Health Score
+      required: [rule, points, description]
+      properties:
+        rule:
+          type: string
+          description: Identyfikator reguły, np. `dtc_critical`.
+        points:
+          type: integer
+          minimum: 0
+          description: Ile punktów odjęto od 100.
+        description:
+          type: string
+    HealthAnomaly:
+      type: object
+      description: Próbka uznana za anomalię przez model
+      required: [sample_index, score]
+      properties:
+        sample_index:
+          type: integer
+          minimum: 0
+          description: Indeks próbki, czyli jej `t`.
+        score:
+          type: number
+          description: Wynik modelu anomalii; im niższy, tym bardziej nietypowa próbka.
+    HealthReport:
+      type: object
+      description: Wynik analizy trasy. Jedna trasa ma co najwyżej jeden raport.
+      required:
+        [id, trip_id, score, penalties, anomalies, model_version, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          examples: [2]
+        trip_id:
+          type: integer
+          format: int64
+          examples: [2]
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Health Score, 100 to brak zastrzeżeń.
+          examples: [55]
+        penalties:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthPenalty"
+        anomalies:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthAnomaly"
+        model_version:
+          type: string
+          examples: [heuristic-v1]
+        created_at:
+          type: string
+          format: date-time
+          examples: ["2026-11-02T11:06:42Z"]
+
+    # Żądania i odpowiedzi (auth, users, vehicles, devices)
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          examples: [jan.kowalski@example.com]
+        password:
+          type: string
+          format: password
+          maxLength: 128
+    AccessTokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+          description: "JWT do nagłówka `Authorization: Bearer`."
+        token_type:
+          type: string
+          enum: [bearer]
+        expires_in:
+          type: integer
+          description: Ważność access tokenu w sekundach.
+          examples: [900]
+    RegisterRequest:
+      type: object
+      description: Samodzielna rejestracja. Rola nie jest podawana, konto dostaje `driver`.
+      required: [email, password]
+      properties:
+        email:
+          $ref: "#/components/schemas/UserCreate/properties/email"
+        password:
+          $ref: "#/components/schemas/UserCreate/properties/password"
+    UserCreate:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Zapisywany małymi literami; musi być unikalny.
+          examples: [jan.kowalski@example.com]
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+          description: Co najmniej 12 znaków, bez reguł złożoności.
+        role:
+          $ref: "#/components/schemas/UserRole"
+    UserUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        role:
+          $ref: "#/components/schemas/UserRole"
+        status:
+          $ref: "#/components/schemas/UserStatus"
+    VehicleCreate:
+      type: object
+      required: [vin, make, model, year]
+      properties:
+        vin:
+          $ref: "#/components/schemas/Vehicle/properties/vin"
+        make:
+          $ref: "#/components/schemas/Vehicle/properties/make"
+        model:
+          $ref: "#/components/schemas/Vehicle/properties/model"
+        year:
+          $ref: "#/components/schemas/Vehicle/properties/year"
+        owner_id:
+          $ref: "#/components/schemas/Vehicle/properties/owner_id"
+    VehicleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        make:
+          $ref: "#/components/schemas/Vehicle/properties/make"
+        model:
+          $ref: "#/components/schemas/Vehicle/properties/model"
+        year:
+          $ref: "#/components/schemas/Vehicle/properties/year"
+        owner_id:
+          $ref: "#/components/schemas/Vehicle/properties/owner_id"
+        status:
+          $ref: "#/components/schemas/VehicleStatus"
+    DeviceCreate:
+      type: object
+      required: [device_id]
+      properties:
+        device_id:
+          $ref: "#/components/schemas/Device/properties/device_id"
+        vehicle_id:
+          $ref: "#/components/schemas/Device/properties/vehicle_id"
+    DeviceUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        vehicle_id:
+          $ref: "#/components/schemas/Device/properties/vehicle_id"
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+    DeviceWithToken:
+      description: Urządzenie razem z jednorazowo pokazanym tokenem.
+      allOf:
+        - $ref: "#/components/schemas/Device"
+        - type: object
+          required: [token]
+          properties:
+            token:
+              type: string
+              description: Token do nagłówka `X-Device-Token`. Nie da się go odczytać ponownie, tylko wydać nowy.
+              examples: [kT3v9mQ2xLwR8pZ0aN5cYhJ7dFbU1eGsVo4iXrW6tAE]
+    PageMeta:
+      type: object
+      required: [total, limit, offset]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Liczba wszystkich elementów (bez paginacji).
+        limit:
+          type: integer
+        offset:
+          type: integer
+    UserList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/User"
+    VehicleList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Vehicle"
+    DeviceList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Device"
+    TripList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Trip"
+    DtcCodeList:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/DtcCode"
+    TripIngest:
+      type: object
+      description: |
+        Trasa wysyłana przez urządzenie albo importowana z pliku. Dodatkowe reguły, których
+        nie da się zapisać w schemacie: czasy muszą być w UTC, `end_time` nie wcześniej niż
+        `start_time`, a `t` w telemetrii ma być ciągłe od 0 (0, 1, 2, ...).
+      required: [device_id, start_time, end_time, dtc_codes, telemetry]
+      properties:
+        device_id:
+          $ref: "#/components/schemas/Device/properties/device_id"
+        vin:
+          $ref: "#/components/schemas/Trip/properties/vin"
+        start_time:
+          $ref: "#/components/schemas/Trip/properties/start_time"
+        end_time:
+          $ref: "#/components/schemas/Trip/properties/end_time"
+        dtc_codes:
+          type: array
+          maxItems: 64
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Trip/properties/dtc_codes/items"
+        telemetry:
+          type: array
+          minItems: 1
+          maxItems: 7200
+          items:
+            $ref: "#/components/schemas/TelemetrySample"
+      examples:
+        - device_id: ESP32
+          vin: WVGZZZ1TZ6W121203
+          start_time: "2026-11-01T11:01:40Z"
+          end_time: "2026-11-01T11:06:40Z"
+          dtc_codes: []
+          telemetry:
+            - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
+            - { t: 1, rpm: 248, speed: 0, coolant_temp: 42, load: 96 }
+            - { t: 2, rpm: 256, speed: 0, coolant_temp: 42, load: 92 }
+    TripIngestResult:
+      type: object
+      required: [trip, duplicate]
+      properties:
+        trip:
+          $ref: "#/components/schemas/Trip"
+        duplicate:
+          type: boolean
+          description: "`true`, gdy trasa o tej parze `(device_id, start_time)` już istniała i nic nie zapisano."
+    TelemetryResponse:
+      type: object
+      required: [trip_id, total, items]
+      properties:
+        trip_id:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          minimum: 0
+          description: Ile próbek ma trasa w całości, niezależnie od downsamplingu.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TelemetrySample"

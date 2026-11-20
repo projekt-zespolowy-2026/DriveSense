@@ -40,7 +40,7 @@ Kasowanie DTC z panelu, automatyczny VIN, raport PDF, powiadomienia e-mail, impo
 | Workflow GitHub | GitHub Flow: `main` chroniony, gałęzie `feat/<nr>-<slug>`, PR, 1 zatwierdzenie, squash merge | Prosty proces dla 3 osób, czytelna historia |
 | Backend | Python 3.12 + FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 | To samo środowisko co moduł AI |
 | Baza danych | PostgreSQL 18 od początku, w kontenerze Docker (pinowany tag, np. `postgres:18-alpine`) | Brak późniejszej migracji z SQLite, środowisko zbliżone do hostingu, dłuższe wsparcie |
-| Kontrakt API | OpenAPI 3.1 w `docs/api/openapi.yaml`, prefiks `/api/v1`, błędy RFC 7807 | Kontrakt-first, niezależna praca backendu i frontendu |
+| Kontrakt API | OpenAPI 3.1 w `docs/api/openapi.yaml`, prefiks `/api/v1`, błędy RFC 9457 | Kontrakt-first, niezależna praca backendu i frontendu |
 | Autoryzacja | JWT (access + refresh), Argon2id, RBAC serwerowy, tokeny urządzeń | Docelowo hosting publiczny, bezpieczeństwo od startu |
 | Frontend | Vite + React + TypeScript + Tailwind CSS + shadcn/ui + TanStack Query + Recharts | Zgodne z README, szybki start |
 | Środowisko lokalne | Docker Compose: `api` + `postgres`, hot reload, healthchecki | Każdy członek zespołu uruchamia backend lokalnie |
@@ -50,7 +50,7 @@ Kasowanie DTC z panelu, automatyczny VIN, raport PDF, powiadomienia e-mail, impo
 
 ### 2.1. Konwencje API
 
-- Prefiks `/api/v1`, odpowiedzi błędów w formacie RFC 7807 (`application/problem+json`).
+- Prefiks `/api/v1`, odpowiedzi błędów w formacie RFC 9457 (`application/problem+json`).
 - Czasy w UTC, ISO 8601. Jednostki: `rpm`, `speed` w km/h, `coolant_temp` w °C, `load` w %.
 - Autoryzacja użytkownika: `Authorization: Bearer <jwt>`.
 - Autoryzacja urządzenia: `X-Device-Token: <token>`.
@@ -72,7 +72,7 @@ RBAC egzekwowany wyłącznie na backendzie. Frontend jedynie ukrywa niedostępne
 | Encja | Kluczowe pola |
 | --- | --- |
 | `users` | `id`, `email`, `password_hash`, `role`, `created_at` |
-| `vehicles` | `id`, `vin`, `make`, `model`, `year`, `owner_id` |
+| `vehicles` | `id`, `vin`, `make`, `model`, `year`, `owner_id`, `status` |
 | `devices` | `id`, `device_id`, `vehicle_id`, `token_hash`, `status`, `last_seen_at` |
 | `trips` | `id`, `device_id`, `vehicle_id`, `vin`, `start_time`, `end_time`, `source`, `created_at` |
 | `telemetry_samples` | `id`, `trip_id`, `t`, `rpm`, `speed`, `coolant_temp`, `load` |

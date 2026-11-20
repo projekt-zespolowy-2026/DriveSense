@@ -6,7 +6,10 @@ from pydantic import ValidationError
 
 from app.schemas.trip_ingest import TripIngest
 
-# Rozpiska wymagań dla plików wzorcowych - sprawdzenie czy nie zostały zmdyfikowane
+COOLANT_SENSOR_FAULT_LOW = -40
+COOLANT_SENSOR_FAULT_HIGH = 120
+
+# Rozpiska wymagań dla plików wzorcowych - sprawdzenie czy nie zostały zmodyfikowane
 CANONICAL_FIXTURES: dict[str, dict[str, Any]] = {
     "trip_healthy.json": {
         "device_id": "ESP32",
@@ -85,7 +88,10 @@ def check_canonical_fixture(filename: str, trip: TripIngest) -> list[str]:
 
     if rules.get("forbid_extreme_coolant"):
         for sample in trip.telemetry:
-            if sample.coolant_temp <= -40 or sample.coolant_temp >= 120:
+            if (
+                sample.coolant_temp <= COOLANT_SENSOR_FAULT_LOW
+                or sample.coolant_temp >= COOLANT_SENSOR_FAULT_HIGH
+            ):
                 errors.append(
                     f"{filename}: healthy fixture must not contain extreme coolant_temp "
                     f"(got {sample.coolant_temp} at t={sample.t})"
