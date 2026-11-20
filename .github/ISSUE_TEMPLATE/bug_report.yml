@@ -1,0 +1,55 @@
+name: Błąd
+description: Zgłoś błąd w backendzie, frontendzie, firmware lub infrastrukturze
+title: "[Błąd] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Obszar
+      options:
+        - backend
+        - frontend
+        - firmware
+        - infra / CI
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Kroki reprodukcji
+      description: Numerowana lista kroków, po których błąd się pojawia.
+      placeholder: |
+        1. Uruchom `docker compose up --build`
+        2. Wyślij POST na `/api/v1/...`
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Oczekiwane zachowanie
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Rzeczywiste zachowanie
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Środowisko
+      description: System, wersje (Python, Node, ESP-IDF), przeglądarka, commit lub gałąź.
+      placeholder: |
+        - OS: Windows 11
+        - Commit: 49ea643
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logi
+      description: Wklej logi lub komunikat błędu. Usuń z nich sekrety (`.env`, tokeny).
+      render: shell

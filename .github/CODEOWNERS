@@ -1,6 +1,6 @@
-# CODEOWNERS — obszary repozytorium i osoby odpowiedzialne za review.
-# Służy do wyznaczania recenzentów, nie do przypisywania pracy.
-# Zasady i kontekst: docs/PLAN.md §4.5.
+# CODEOWNERS — obszary repozytorium i osoby odpowiedzialne za review
+
+# Służy do wyznaczania recenzentów, nie do przypisywania pracy
 
 /backend/     @dawid-lewkowicz
 /frontend/    @Jan-Lewandowski

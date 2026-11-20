@@ -1,0 +1,46 @@
+name: Funkcja
+description: Zaproponuj nową funkcję lub usprawnienie
+title: "[Funkcja] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Obszar
+      options:
+        - backend
+        - frontend
+        - firmware
+        - infra / CI
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Cel
+      description: Jaki problem rozwiązuje ta funkcja i dla kogo.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Zakres
+      description: Co wchodzi w zakres, a co celowo zostaje poza nim.
+      placeholder: |
+        W zakresie:
+        - ...
+
+        Poza zakresem:
+        - ...
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Kryteria akceptacji
+      description: Sprawdzalne warunki, po spełnieniu których zadanie jest gotowe.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
