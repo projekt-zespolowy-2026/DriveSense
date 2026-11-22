@@ -1,0 +1,2 @@
+# Wymagane tylko przez scripts/sync_github_labels.py
+PyYAML>=6.0,<7
