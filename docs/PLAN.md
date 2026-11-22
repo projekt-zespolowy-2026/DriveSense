@@ -189,15 +189,15 @@ Klucz Jiry w treści commita lub w tytule PR: `PZ-42`.
 Służy do wyznaczania review, nie do przypisywania pracy.
 
 ```text
-/backend/              @backend-owner
-/frontend/             @frontend-owner
-/firmware/             @firmware-owner
-/docs/api/             @backend-owner @frontend-owner
-/compose.yaml          @backend-owner
-/.github/              @backend-owner @frontend-owner
+/backend/              @dawid-lewkowicz
+/frontend/             @Jan-Lewandowski
+/firmware/             @Darmsztradt
+/docs/api/             @dawid-lewkowicz @Jan-Lewandowski
+/compose.yaml          @dawid-lewkowicz
+/.github/              @dawid-lewkowicz @Jan-Lewandowski
 ```
 
-Handle'e są placeholderami — przed włączeniem ochrony `main` należy podmienić je na rzeczywiste konta GitHub członków zespołu.
+Kanoniczna wersja reguł znajduje się w `.github/CODEOWNERS`; powyższy blok jest poglądowy — przy zmianie zasad aktualizuj plik, nie ten fragment.
 
 ### 4.6. CI — `.github/workflows/ci.yml`
 

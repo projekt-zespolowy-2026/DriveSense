@@ -37,7 +37,7 @@ Zasady:
 - Jedna gałąź = jeden ticket = jeden PR.
 - Zmiana zakresu → nowy ticket, nie rozszerzaj istniejącego.
 - Blokada → labelka `blocked` i komentarz z powodem.
-- Labelki: `area-*`, `phase-*`, `plan-md`.
+- Labelki: `area-*`, `phase-*`, `plan-md`; kanoniczny zestaw GitHub: `.github/labels.yml`.
 - `W toku` przy starcie, `W trakcie weryfikacji` po otwarciu PR, `Gotowe` po merge, `Wdrożone` po wdrożeniu.
 - Definition of Done: `docs/PLAN.md` §8.
 
@@ -90,6 +90,31 @@ Dodawaj tylko pliki związane z ticketem. Nie commituj `.env` ani sekretów.
 - Opis: link do ticketu, zakres, sposób testowania, ryzyka i screenshot dla zmian UI.
 - Wymagane: 1 approval, zielone checki i brak konfliktów.
 - Zmiany w `docs/api`, `compose.yaml` lub `.github/` wymagają review z drugiego obszaru.
+
+### Etykiety GitHub
+
+Kanoniczny zestaw etykiet GitHub znajduje się w `.github/labels.yml` i musi być
+zgodny z Jirą (`docs/PLAN.md` §5). Etykiety GitHub dotyczą issues i PR w
+repozytorium; nie synchronizują się automatycznie z Jirą.
+
+Po zmianie manifestu zsynchronizuj etykiety (wymaga tokenu z `Issues: write`):
+
+```bash
+python3 -m pip install -r scripts/requirements.txt
+export GITHUB_TOKEN=...
+python3 scripts/sync_github_labels.py --apply --repo projekt-zespolowy-2026/projekt-zespolowy
+python3 scripts/sync_github_labels.py --check --repo projekt-zespolowy-2026/projekt-zespolowy
+```
+
+Etykiety dodawaj do issues/PR w panelu po prawej stronie albo przez `gh`:
+
+```bash
+gh issue edit 42 --add-label area-backend --add-label phase-2
+gh pr edit 17 --add-label area-infra,phase-1
+```
+
+Filtruj po etykietach w wyszukiwarce GitHuba: `label:area-backend`,
+`label:blocked`, `label:area-frontend label:phase-3`.
 
 ### Review i approval
 

@@ -1,0 +1,54 @@
+# Kanoniczny zestaw etykiet GitHub dla projektu PZ.
+# Nazwy 1:1 z Jirą (docs/PLAN.md §5). Kolory bez znaku "#".
+# Opisy są tylko w GitHubie; Jira przechowuje wyłącznie nazwy etykiet.
+
+# --- Obszary ---------------------------------------------------------------
+- name: area-backend
+  color: "0550AE"
+  description: "Backend API, modele, migracje i testy backendu."
+- name: area-frontend
+  color: "8250DF"
+  description: "Frontend, UI, klient OpenAPI i testy frontendu."
+- name: area-firmware
+  color: "BC4C00"
+  description: "Firmware ESP32, protokół urządzenia i szkice sprzętowe."
+- name: area-ai
+  color: "BF3989"
+  description: "Health Score, detekcja anomalii i modele AI."
+- name: area-infra
+  color: "57606A"
+  description: "CI, Docker, hosting, konfiguracja repozytorium i Jiry."
+- name: area-docs
+  color: "1B7C83"
+  description: "Dokumentacja, ADR, README i docs/PLAN.md."
+
+# --- Fazy ------------------------------------------------------------------
+- name: phase-1
+  color: "BFD4F2"
+  description: "Faza 1 — fundamenty i kontrakt."
+- name: phase-2
+  color: "9EC5F0"
+  description: "Faza 2 — backend core."
+- name: phase-3
+  color: "79B8F3"
+  description: "Faza 3 — frontend MVP."
+- name: phase-4
+  color: "4A9DEC"
+  description: "Faza 4 — AI i analityka."
+- name: phase-5
+  color: "1F6FEB"
+  description: "Faza 5 — ESP32 (placeholder)."
+- name: phase-6
+  color: "1158C7"
+  description: "Faza 6 — hardening i hosting."
+- name: phase-7
+  color: "0A3D91"
+  description: "Faza 7 — rozszerzenia."
+
+# --- Meta ------------------------------------------------------------------
+- name: plan-md
+  color: "5319E7"
+  description: "Zadanie z docs/PLAN.md; dotyczy planu lub jego aktualizacji."
+- name: blocked
+  color: "B60205"
+  description: "Zablokowane; powód w komentarzu. Zdejmij po odblokowaniu."
