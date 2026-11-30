@@ -1,0 +1,6 @@
+# 4 MB Flash layout: 2 MB factory app + ~1.94 MB LittleFS storage for trip logs
+# Name,   Type, SubType,  Offset,  Size,     Flags
+nvs,      data, nvs,      ,        0x6000,
+phy_init, data, phy,      ,        0x1000,
+factory,  app,  factory,  ,        2M,
+storage,  data, littlefs, ,        0x1F0000,

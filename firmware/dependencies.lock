@@ -23,9 +23,20 @@ dependencies:
     source:
       type: idf
     version: 6.1.0
+  joltwallet/littlefs:
+    component_hash: f633efcd615b58206ec1b131591f7fc5b212716603ebc24697900aab71e9d3bd
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.23.3
 direct_dependencies:
 - espressif/cjson
 - espressif/led_strip
-manifest_hash: 89949d3008a7889c50bb24f707695bca6a9e6eb3409517989936968e0c1b918f
+- joltwallet/littlefs
+manifest_hash: 754a2c7215ead5f535312cc19a8e9d1cda41f2e6350117007d64133d44fb19c9
 target: esp32s3
 version: 3.0.0

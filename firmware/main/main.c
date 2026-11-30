@@ -11,12 +11,14 @@
 #include "esp_system.h"
 #include "cJSON.h"
 #include "led_strip.h"
+#include "storage.h"
 
 #define LED_GPIO        21
 #define LED_BRIGHTNESS  32
 
 static const char *TAG = "drivesense";
 
+/* Null-terminated JSON embedded via EMBED_TXTFILES in main/CMakeLists.txt. */
 extern const char _binary_trip_json_start[];
 
 static void print_chip_info(void)
@@ -53,7 +55,7 @@ static led_strip_handle_t init_rgb_led(void)
         .strip_gpio_num = LED_GPIO,
         .max_leds = 1,
         .led_model = LED_MODEL_WS2812,
-        .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGB,
+        .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGB, /* Waveshare S3-Zero uses RGB, not GRB */
     };
     led_strip_rmt_config_t rmt_config = {
         .resolution_hz = 10 * 1000 * 1000,
@@ -77,7 +79,7 @@ static int parse_dtc_count(void)
     cJSON *root = cJSON_Parse(_binary_trip_json_start);
     if (root == NULL) {
         const char *err = cJSON_GetErrorPtr();
-        ESP_LOGE(TAG, "Blad parsowania JSON w okolicach: %s", err ? err : "(brak pamieci)");
+        ESP_LOGE(TAG, "JSON parse error near: %s", err ? err : "(out of memory)");
         return -1;
     }
 
@@ -87,7 +89,7 @@ static int parse_dtc_count(void)
     const cJSON *telemetry = cJSON_GetObjectItemCaseSensitive(root, "telemetry");
 
     if (!cJSON_IsArray(dtc_codes)) {
-        ESP_LOGE(TAG, "Brak poprawnej tablicy dtc_codes w JSON");
+        ESP_LOGE(TAG, "Missing valid dtc_codes array in JSON");
         cJSON_Delete(root);
         return -1;
     }
@@ -95,16 +97,16 @@ static int parse_dtc_count(void)
     int samples = cJSON_IsArray(telemetry) ? cJSON_GetArraySize(telemetry) : 0;
     int dtc_count = cJSON_GetArraySize(dtc_codes);
 
-    ESP_LOGI(TAG, "Trasa: device_id=%s, vin=%s, probki=%d, bledy_DTC=%d",
+    ESP_LOGI(TAG, "Trip: device_id=%s, vin=%s, samples=%d, dtc_count=%d",
              (cJSON_IsString(device_id) && device_id->valuestring) ? device_id->valuestring : "?",
-             (cJSON_IsString(vin) && vin->valuestring) ? vin->valuestring : "(brak)",
+             (cJSON_IsString(vin) && vin->valuestring) ? vin->valuestring : "(none)",
              samples,
              dtc_count);
 
     const cJSON *code = NULL;
     cJSON_ArrayForEach(code, dtc_codes) {
         if (cJSON_IsString(code) && code->valuestring != NULL) {
-            ESP_LOGW(TAG, "Wykryto DTC: %s", code->valuestring);
+            ESP_LOGW(TAG, "Detected DTC: %s", code->valuestring);
         }
     }
 
@@ -115,6 +117,9 @@ static int parse_dtc_count(void)
 void app_main(void)
 {
     print_chip_info();
+    if (storage_init() != ESP_OK) {
+        ESP_LOGW(TAG, "Continuing without mounted LittleFS");
+    }
     led_strip_handle_t led = init_rgb_led();
     int dtc_count = parse_dtc_count();
 
