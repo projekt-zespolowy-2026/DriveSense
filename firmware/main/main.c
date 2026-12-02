@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <inttypes.h>
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
@@ -17,9 +18,6 @@
 #define LED_BRIGHTNESS  32
 
 static const char *TAG = "drivesense";
-
-/* Null-terminated JSON embedded via EMBED_TXTFILES in main/CMakeLists.txt. */
-extern const char _binary_trip_json_start[];
 
 static void print_chip_info(void)
 {
@@ -74,9 +72,13 @@ static void set_led_rgb(led_strip_handle_t led, uint8_t r, uint8_t g, uint8_t b)
     ESP_ERROR_CHECK(led_strip_refresh(led));
 }
 
-static int parse_dtc_count(void)
+static int parse_dtc_count(const char *json_text)
 {
-    cJSON *root = cJSON_Parse(_binary_trip_json_start);
+    if (json_text == NULL) {
+        return -1;
+    }
+    
+    cJSON *root = cJSON_Parse(json_text);
     if (root == NULL) {
         const char *err = cJSON_GetErrorPtr();
         ESP_LOGE(TAG, "JSON parse error near: %s", err ? err : "(out of memory)");
@@ -117,11 +119,14 @@ static int parse_dtc_count(void)
 void app_main(void)
 {
     print_chip_info();
-    if (storage_init() != ESP_OK) {
-        ESP_LOGW(TAG, "Continuing without mounted LittleFS");
-    }
     led_strip_handle_t led = init_rgb_led();
-    int dtc_count = parse_dtc_count();
+    
+    int dtc_count = -1;
+    if (storage_init() == ESP_OK) {
+        char *json_text = storage_read_first_json();
+        dtc_count = parse_dtc_count(json_text);
+        free(json_text);
+    }
 
     while (1) {
         if (dtc_count < 0) {
