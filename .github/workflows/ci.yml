@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-## jeśli wypchniesz nowy commit na PR, to poprzedni niedokończony run zostaje anulowany
+## jeśli wypchniesz nowy commit, to poprzedni niedokończony run zostaje anulowany
 ## na main anulowanie wyłączone
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -44,6 +44,8 @@ jobs:
       - name: Run Ruff format check
         run: ruff format --check .
 
+  ## if sprawdz aczy mamy już coś na frontendzie, jak nie to pomijamy
+  ## gdy dodamy frontend to będzie sprawdzać normalnie, nie trzeba kasowac if'a
   frontend-lint:
     name: Frontend lint
     runs-on: ubuntu-latest
