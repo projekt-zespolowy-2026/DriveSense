@@ -68,6 +68,34 @@ jobs:
         if: hashFiles('frontend/package.json') != ''
         run: npm run lint
 
+  frontend-build:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        if: hashFiles('frontend/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies
+        if: hashFiles('frontend/package.json') != ''
+        run: npm ci
+
+      - name: Run TypeScript typecheck
+        if: hashFiles('frontend/package.json') != ''
+        run: npx tsc --noEmit
+
+      - name: Build frontend
+        if: hashFiles('frontend/package.json') != ''
+        run: npm run build
+
   openapi-validate:
     name: OpenAPI validate
     runs-on: ubuntu-latest
