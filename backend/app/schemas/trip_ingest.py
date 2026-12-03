@@ -14,6 +14,7 @@ from pydantic import (
 VIN_PATTERN = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 DTC_PATTERN = re.compile(r"^P[0-9]{4}$")
 
+
 class TelemetrySample(BaseModel):
     t: int = Field(ge=0, description="Seconds elapsed since trip start_time")
     rpm: int = Field(ge=0)
@@ -66,9 +67,7 @@ class TripIngest(BaseModel):
 
     @field_validator("telemetry")
     @classmethod
-    def validate_telemetry_continuity(
-        cls, samples: list[TelemetrySample]
-    ) -> list[TelemetrySample]:
+    def validate_telemetry_continuity(cls, samples: list[TelemetrySample]) -> list[TelemetrySample]:
         for index, sample in enumerate(samples):
             if sample.t != index:
                 msg = (

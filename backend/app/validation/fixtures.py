@@ -29,6 +29,7 @@ CANONICAL_FIXTURES: dict[str, dict[str, Any]] = {
     },
 }
 
+
 # Walidacja schematu Pydantic
 def validate_trip_payload(payload: dict[str, Any]) -> tuple[TripIngest | None, list[str]]:
     try:
@@ -60,23 +61,19 @@ def check_canonical_fixture(filename: str, trip: TripIngest) -> list[str]:
     expected_device_id = rules.get("device_id")
     if expected_device_id and trip.device_id != expected_device_id:
         errors.append(
-            f"{filename}: expected device_id {expected_device_id!r}, "
-            f"got {trip.device_id!r}"
+            f"{filename}: expected device_id {expected_device_id!r}, got {trip.device_id!r}"
         )
 
     expected_vin = rules.get("vin")
     if expected_vin and trip.vin != expected_vin:
-        errors.append(
-            f"{filename}: expected vin {expected_vin!r}, got {trip.vin!r}"
-        )
+        errors.append(f"{filename}: expected vin {expected_vin!r}, got {trip.vin!r}")
 
     expected_duration = rules.get("duration_s")
     if expected_duration is not None:
         actual_duration = (trip.end_time - trip.start_time).total_seconds()
         if actual_duration != expected_duration:
             errors.append(
-                f"{filename}: expected duration {expected_duration}s, "
-                f"got {actual_duration}s"
+                f"{filename}: expected duration {expected_duration}s, got {actual_duration}s"
             )
 
     if rules.get("require_dtc_empty") and trip.dtc_codes:
