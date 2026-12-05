@@ -1,3 +1,3 @@
 export function MechanicHomePage() {
-  return <main>Sekcja mechanika</main>
+  return <p>Sekcja mechanika</p>
 }

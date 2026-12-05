@@ -1,3 +1,3 @@
 export function HomePage() {
-  return <main>DriveSense — strona startowa</main>
+  return <p>DriveSense — strona startowa</p>
 }

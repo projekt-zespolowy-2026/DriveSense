@@ -1,3 +1,3 @@
 export function DriverHomePage() {
-  return <main>Sekcja kierowcy</main>
+  return <p>Sekcja kierowcy</p>
 }

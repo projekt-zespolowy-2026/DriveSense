@@ -1,3 +1,3 @@
 export function LoginPage() {
-  return <main>DriveSense — logowanie</main>
+  return <p>DriveSense — logowanie</p>
 }

@@ -1,3 +1,3 @@
 export function AdminHomePage() {
-  return <main>Sekcja administratora</main>
+  return <p>Sekcja administratora</p>
 }
