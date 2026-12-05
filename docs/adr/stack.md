@@ -14,7 +14,7 @@ Ten ADR zapisuje uzasadnienie decyzji z `PLAN.md` §2. `PLAN.md` pozostaje zatwi
 | --- | --- |
 | Repozytorium | Monorepo z katalogami `backend/`, `frontend/`, `firmware/`, `docs/`, `data/`; bez Nx, Turborepo i workspace orchestratora |
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2 w trybie synchronicznym, `psycopg` 3, Alembic, Pydantic v2, `uv` |
-| Frontend | Node.js 22 LTS, npm, Vite, React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Recharts; aktualne stabilne wersje w momencie scaffoldingu, dokładne wersje w `package-lock.json` |
+| Frontend | Node.js 22 LTS, npm, Vite, React, TypeScript, React Router 7, Tailwind CSS, shadcn/ui, TanStack Query, Recharts; aktualne stabilne wersje w momencie scaffoldingu, dokładne wersje w `package-lock.json` |
 | Baza danych | PostgreSQL 18 (`postgres:18-alpine`); szczegóły w `database.md` |
 | AI | Python, scikit-learn, pandas, numpy; osobny proces workera odpytujący bazę o trasy bez raportu; szczegóły w Fazie 4 |
 | Firmware | ESP32, C/C++ i PlatformIO; placeholder, szczegóły w Fazie 5 |
@@ -22,6 +22,8 @@ Ten ADR zapisuje uzasadnienie decyzji z `PLAN.md` §2. `PLAN.md` pozostaje zatwi
 | Zależności | `uv.lock` i `package-lock.json`; pinujemy główne wersje runtime, dokładne wersje bibliotek w lockfile'ach |
 
 Backend korzysta z synchronicznego SQLAlchemy 2 i endpointów `def`, dzięki czemu FastAPI wykonuje je w puli wątków. Async SQLAlchemy i `asyncpg` odkładamy do czasu, gdy pojawi się realne wąskie gardło wydajności.
+
+Routing panelu to React Router 7 w trybie biblioteki (`createBrowserRouter` + `RouterProvider`) z sekcjami tras `/driver`, `/mechanic` i `/admin` oraz przechwytaniem nieznanych adresów (`path: "*"`). Świadomie odstawiamy wymagane przez PZ-112 leniwe ładowanie tras: na etapie scaffolda wszystkie komponenty lądują w jednym pakiecie, a bezpośrednie importy upraszczają konfigurację — przejście na `lazy` później nie wymaga zmiany struktury tras. Odrzuciliśmy TanStack Router: w pełni typowane trasy nie rekompensują narzutu typegen i mniej znanego modelu przy zespole trzech osób.
 
 Kontrakt API (OpenAPI 3.1), autoryzacja (JWT/RBAC + tokeny urządzeń) i szczegóły bazy danych są przedmiotem odpowiednio `contract-versioning.md`, `auth.md` i `database.md`; ten ADR ich nie duplikuje.
 
