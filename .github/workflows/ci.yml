@@ -44,32 +44,27 @@ jobs:
       - name: Run Ruff format check
         run: ruff format --check .
 
-  ## if sprawdz aczy mamy już coś na frontendzie, jak nie to pomijamy
-  ## gdy dodamy frontend to będzie sprawdzać normalnie, nie trzeba kasowac if'a
   frontend-lint:
     name: Frontend lint
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: frontend/DriveSense
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Node.js
-        if: hashFiles('frontend/package.json') != ''
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: frontend/DriveSense/package-lock.json
 
       - name: Install frontend dependencies
-        if: hashFiles('frontend/package.json') != ''
         run: npm ci
 
       - name: Run ESLint
-        if: hashFiles('frontend/package.json') != ''
         run: npm run lint
 
   frontend-build:
@@ -77,29 +72,26 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: frontend/DriveSense
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Node.js
-        if: hashFiles('frontend/package.json') != ''
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: frontend/DriveSense/package-lock.json
 
       - name: Install frontend dependencies
-        if: hashFiles('frontend/package.json') != ''
         run: npm ci
 
       - name: Run TypeScript typecheck
-        if: hashFiles('frontend/package.json') != ''
-        run: npx tsc --noEmit
+        # -b, bo główny tsconfig ma tylko referencje i samo tsc nic by nie sprawdziło
+        run: npx tsc -b
 
       - name: Build frontend
-        if: hashFiles('frontend/package.json') != ''
         run: npm run build
 
   openapi-validate:
