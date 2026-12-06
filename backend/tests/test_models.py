@@ -1,13 +1,13 @@
 # pytest backend/tests/test_models.py -v
 
 import pytest
+from sqlalchemy import CheckConstraint, UniqueConstraint
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateColumn
 
-import app.models
-from app.db.base import Base
+from app.models import User
 
-TABLES = Base.metadata.tables
+TABLES = User.metadata.tables
 
 EXPECTED_COLUMNS = {
     "users": [
@@ -110,6 +110,47 @@ def test_primary_key(table_name, key_columns):
 
     assert primary_key.name == f"primary_key_{table_name}"
     assert primary_key.columns.keys() == key_columns
+
+
+def constraints_of_type(constraint_type):
+    return [
+        constraint
+        for table in TABLES.values()
+        for constraint in table.constraints
+        if isinstance(constraint, constraint_type)
+    ]
+
+
+def test_unique_constraints():
+    assert {constraint.name for constraint in constraints_of_type(UniqueConstraint)} == {
+        "unique_users_email",
+        "unique_vehicles_vin",
+        "unique_devices_device_id",
+        "unique_devices_token_hash",
+        "unique_trips_device_id_start_time",
+        "unique_telemetry_samples_trip_id_t",
+        "unique_health_reports_trip_id",
+    }
+
+
+def test_check_constraints():
+    checks = {
+        constraint.name: str(constraint.sqltext)
+        for constraint in constraints_of_type(CheckConstraint)
+    }
+
+    assert checks == {
+        "check_users_email_lowercase": "email = lower(email)",
+        "check_users_role": "role IN ('driver', 'mechanic', 'admin')",
+        "check_users_status": "status IN ('active', 'disabled')",
+        "check_vehicles_status": "status IN ('active', 'inactive')",
+        "check_devices_status": "status IN ('active', 'revoked')",
+        "check_devices_token_hash_length": "octet_length(token_hash) = 32",
+        "check_trips_end_time_not_before_start_time": "end_time >= start_time",
+        "check_trips_source": "source IN ('device', 'import_json', 'import_csv')",
+        "check_dtc_catalog_severity": "severity IN ('critical', 'moderate', 'info')",
+        "check_health_reports_score": "score BETWEEN 0 AND 100",
+    }
 
 
 @pytest.mark.parametrize("column_name", ["penalties", "anomalies"])
