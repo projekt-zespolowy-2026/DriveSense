@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, CheckConstraint, Identity
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -13,5 +13,7 @@ class Vehicle(Base):
     make: Mapped[str]
     model: Mapped[str]
     year: Mapped[int]
-    owner_id: Mapped[int | None] = mapped_column(BigInteger)
+    owner_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="RESTRICT")
+    )
     status: Mapped[str] = mapped_column(server_default="active")

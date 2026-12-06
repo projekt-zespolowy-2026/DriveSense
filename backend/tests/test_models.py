@@ -1,9 +1,9 @@
 # pytest backend/tests/test_models.py -v
 
 import pytest
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.schema import CreateColumn
+from sqlalchemy.schema import CreateColumn, CreateIndex
 
 from app.models import User
 
@@ -150,6 +150,38 @@ def test_check_constraints():
         "check_trips_source": "source IN ('device', 'import_json', 'import_csv')",
         "check_dtc_catalog_severity": "severity IN ('critical', 'moderate', 'info')",
         "check_health_reports_score": "score BETWEEN 0 AND 100",
+    }
+
+
+def test_foreign_keys():
+    foreign_keys = {
+        constraint.name: (constraint.elements[0].target_fullname, constraint.ondelete)
+        for constraint in constraints_of_type(ForeignKeyConstraint)
+    }
+
+    assert foreign_keys == {
+        "foreign_key_vehicles_owner_id_users": ("users.id", "RESTRICT"),
+        "foreign_key_devices_vehicle_id_vehicles": ("vehicles.id", "RESTRICT"),
+        "foreign_key_trips_device_id_devices": ("devices.device_id", "RESTRICT"),
+        "foreign_key_trips_vehicle_id_vehicles": ("vehicles.id", "RESTRICT"),
+        "foreign_key_telemetry_samples_trip_id_trips": ("trips.id", "CASCADE"),
+        "foreign_key_trip_dtc_trip_id_trips": ("trips.id", "CASCADE"),
+        "foreign_key_trip_dtc_dtc_code_dtc_catalog": ("dtc_catalog.code", "RESTRICT"),
+        "foreign_key_health_reports_trip_id_trips": ("trips.id", "CASCADE"),
+    }
+
+
+def test_indexes():
+    indexes = {
+        str(CreateIndex(index).compile(dialect=postgresql.dialect()))
+        for table in TABLES.values()
+        for index in table.indexes
+    }
+
+    assert indexes == {
+        "CREATE INDEX index_devices_vehicle_id ON devices (vehicle_id)",
+        "CREATE INDEX index_trips_vehicle_id_start_time ON trips (vehicle_id, start_time DESC)",
+        "CREATE INDEX index_trip_dtc_dtc_code ON trip_dtc (dtc_code)",
     }
 
 
