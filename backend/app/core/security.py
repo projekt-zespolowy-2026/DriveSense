@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.core.config import settings
 
@@ -23,7 +23,8 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, password_hash: str) -> bool:
     try:
         return password_hasher.verify(password_hash, password)
-    except VerifyMismatchError:
+    # także uszkodzony hash w bazie: ma dać odmowę (401), a nie błąd serwera (500)
+    except (VerificationError, InvalidHashError):
         return False
 
 

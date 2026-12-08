@@ -129,6 +129,17 @@ def test_every_failed_login_looks_the_same(client, session, status, email, passw
     }
 
 
+@pytest.mark.parametrize(
+    "broken_hash",
+    ["", "$2b$12$abcdefghijklmnopqrstuv", "$argon2id$v=19$m=65536,t=3,p=1$abc"],
+    ids=["empty", "bcrypt", "truncated"],
+)
+def test_broken_password_hash_gives_401(client, session, broken_hash):
+    add_user(session, password_hash=broken_hash)
+
+    assert log_in(client).status_code == 401
+
+
 def test_old_hash_is_upgraded_on_login(client, session):
     weak_hash = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
     user = add_user(session, password_hash=weak_hash)
