@@ -80,6 +80,17 @@ def refresh(
     return _access_token_response(user)
 
 
+@router.post("/logout", status_code=204)
+def logout(response: Response) -> None:
+    response.delete_cookie(
+        "refresh_token",
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+
+
 def _access_token_response(user: User) -> AccessTokenResponse:
     return AccessTokenResponse(
         access_token=create_access_token(user.id, user.role),

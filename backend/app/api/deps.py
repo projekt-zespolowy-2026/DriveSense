@@ -1,13 +1,12 @@
 from collections.abc import Callable
-from typing import Annotated, Literal, NamedTuple, get_args
+from typing import Annotated, NamedTuple, get_args
 
 import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.security import decode_token
-
-Role = Literal["driver", "mechanic", "admin"]
+from app.schemas.user import Role
 
 bearer_scheme = HTTPBearer(scheme_name="BearerAuth", auto_error=False)
 
@@ -17,12 +16,16 @@ class CurrentUser(NamedTuple):
     role: Role
 
 
+def unauthorized_error() -> HTTPException:
+    return HTTPException(
+        401, "Missing or invalid access token.", headers={"WWW-Authenticate": "Bearer"}
+    )
+
+
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> CurrentUser:
-    unauthorized = HTTPException(
-        401, "Missing or invalid access token.", headers={"WWW-Authenticate": "Bearer"}
-    )
+    unauthorized = unauthorized_error()
     if credentials is None:
         raise unauthorized
 

@@ -26,6 +26,8 @@ from app.models import User
 
 LOGIN_URL = "/api/v1/auth/login"
 REFRESH_URL = "/api/v1/auth/refresh"
+LOGOUT_URL = "/api/v1/auth/logout"
+ME_URL = "/api/v1/users/me"
 EMAIL = "dawid@example.com"
 PASSWORD = "example-password"
 
@@ -241,3 +243,62 @@ def test_refresh_is_rejected(client, session, status, token):
     assert response.status_code == 401
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["type"] == "urn:drivesense:problem:unauthorized"
+
+
+def get_me(client, token):
+    return client.get(ME_URL, headers={"Authorization": f"Bearer {token}"})
+
+
+def test_me_returns_user_without_password_hash(client, session):
+    add_user(session)
+    token = log_in(client).json()["access_token"]
+
+    response = get_me(client, token)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body.pop("created_at")
+    assert body == {"id": 7, "email": EMAIL, "role": "mechanic", "status": "active"}
+
+
+@pytest.mark.parametrize(
+    ("status", "user_id"),
+    [("disabled", 7), ("active", 999)],
+    ids=["disabled user", "deleted user"],
+)
+def test_me_rejects_token_of_inactive_or_missing_user(client, session, status, user_id):
+    add_user(session, status=status)
+
+    response = get_me(client, create_access_token(user_id, "mechanic"))
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_me_requires_token(client):
+    assert client.get(ME_URL).status_code == 401
+
+
+def test_logout_removes_refresh_cookie(client, session, monkeypatch):
+    monkeypatch.setattr(settings, "cookie_secure", False)
+    add_user(session)
+    log_in(client)
+
+    response = client.post(LOGOUT_URL)
+
+    assert response.status_code == 204
+    assert "refresh_token" not in client.cookies
+    assert client.post(REFRESH_URL).status_code == 401
+
+
+def test_logout_without_cookie_still_succeeds(client, monkeypatch):
+    monkeypatch.setattr(settings, "cookie_secure", True)
+
+    response = client.post(LOGOUT_URL)
+
+    assert response.status_code == 204
+    cookie, *attributes = response.headers["set-cookie"].split("; ")
+    assert cookie == 'refresh_token=""'
+    assert {"max-age=0", "httponly", "secure", "samesite=lax", "path=/"} <= {
+        item.lower() for item in attributes
+    }
