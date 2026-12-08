@@ -66,7 +66,7 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - Błędy używają RFC 9457, które zastępuje RFC 7807 i zachowuje ten sam format `application/problem+json`.
 - Podstawowe pola: `type`, `title`, `status`, `detail`, `instance`.
 - Walidacja dodaje `errors[]` z `{field, code, message}`; opcjonalnie `trace_id`.
-- `type` to stabilny URI, np. `urn:projekt-zespolowy:problem:validation`; klienty rozgałęziają się po `type` i `status`, nie po `detail`.
+- `type` to stabilny URI, np. `urn:drivesense:problem:validation`; klienty rozgałęziają się po `type` i `status`, nie po `detail`.
 - `instance` wskazuje ścieżkę requestu.
 - Kody: `400` dla błędnego składniowo requestu, `422` dla walidacji semantycznej, `401`/`403` zgodnie z `auth.md`, `404` dla braku zasobu, `409` dla konfliktu. Duplikat ingestu zwraca `200` z informacją o duplikacie zgodnie z `PLAN.md` §2.1.
 

@@ -13,5 +13,7 @@ class Settings(BaseSettings):
 
     jwt_secret: SecretStr = Field(min_length=32)
 
+    cookie_secure: bool = True
+
 
 settings = Settings()

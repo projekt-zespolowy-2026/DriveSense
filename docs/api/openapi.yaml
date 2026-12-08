@@ -981,7 +981,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
           example:
-            type: "urn:projekt-zespolowy:problem:unauthorized"
+            type: "urn:drivesense:problem:unauthorized"
             title: Unauthorized
             status: 401
             detail: Missing or invalid access token.
@@ -995,7 +995,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
           example:
-            type: "urn:projekt-zespolowy:problem:forbidden"
+            type: "urn:drivesense:problem:forbidden"
             title: Forbidden
             status: 403
             detail: Role driver cannot access this resource.
@@ -1007,7 +1007,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
           example:
-            type: "urn:projekt-zespolowy:problem:bad-request"
+            type: "urn:drivesense:problem:bad-request"
             title: Bad Request
             status: 400
             detail: Request body is not valid JSON.
@@ -1019,7 +1019,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
           example:
-            type: "urn:projekt-zespolowy:problem:validation"
+            type: "urn:drivesense:problem:validation"
             title: Validation failed
             status: 422
             detail: One or more fields are invalid.
@@ -1038,7 +1038,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
           example:
-            type: "urn:projekt-zespolowy:problem:not-found"
+            type: "urn:drivesense:problem:not-found"
             title: Not Found
             status: 404
             detail: Trip 42 does not exist.
@@ -1050,7 +1050,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
           example:
-            type: "urn:projekt-zespolowy:problem:conflict"
+            type: "urn:drivesense:problem:conflict"
             title: Conflict
             status: 409
             detail: User with this email already exists.
@@ -1062,7 +1062,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
           example:
-            type: "urn:projekt-zespolowy:problem:internal"
+            type: "urn:drivesense:problem:internal"
             title: Internal Server Error
             status: 500
             detail: Unexpected error.
@@ -1079,7 +1079,7 @@ components:
         i `status`, a nie po tekście `detail`. Duplikat ingestu trasy
         to nie błąd: zwraca 200.
 
-        | Sytuacja | status | type (urn:projekt-zespolowy:problem:...) |
+        | Sytuacja | status | type (urn:drivesense:problem:...) |
         | --- | --- | --- |
         | błędny request | 400 | `bad-request` |
         | brak autoryzacji | 401 | `unauthorized` |
@@ -1094,7 +1094,7 @@ components:
           type: string
           description: Stabilny identyfikator typu błędu w formie URN.
           examples:
-            - "urn:projekt-zespolowy:problem:validation"
+            - "urn:drivesense:problem:validation"
         title:
           type: string
           description: Krótki opis typu błędu, taki sam dla wszystkich błędów danego typu.

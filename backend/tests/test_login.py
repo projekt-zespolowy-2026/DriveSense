@@ -1,0 +1,166 @@
+# pytest backend/tests/test_login.py -v
+
+import pytest
+from argon2 import PasswordHasher
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.api.errors import _field_path
+from app.core.config import settings
+from app.core.security import decode_token, hash_password, password_hasher, verify_password
+from app.db.session import get_session
+from app.main import app
+from app.models import User
+
+LOGIN_URL = "/api/v1/auth/login"
+EMAIL = "dawid@example.com"
+PASSWORD = "example-password"
+
+
+@pytest.fixture
+def session():
+    # SQLite w pamięci zamiast Postgresa, do zmiany w PZ-150 (testy integracyjne)
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    User.__table__.create(engine)
+    with Session(engine) as session:
+        yield session
+    engine.dispose()
+
+
+@pytest.fixture
+def client(session):
+    app.dependency_overrides[get_session] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def add_user(session, **changes):
+    fields = {"id": 7, "email": EMAIL, "role": "mechanic", "status": "active"} | changes
+    fields.setdefault("password_hash", hash_password(PASSWORD))
+    user = User(**fields)
+    session.add(user)
+    session.commit()
+    return user
+
+
+def log_in(client, email=EMAIL, password=PASSWORD):
+    return client.post(LOGIN_URL, json={"email": email, "password": password})
+
+
+def test_login_returns_access_token_and_refresh_cookie(client, session, monkeypatch):
+    monkeypatch.setattr(settings, "cookie_secure", True)
+    add_user(session)
+
+    response = log_in(client)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"access_token", "token_type", "expires_in"}
+    assert (body["token_type"], body["expires_in"]) == ("bearer", 900)
+    access = decode_token(body["access_token"], "access")
+    assert (access["sub"], access["role"]) == ("7", "mechanic")
+
+    cookie, *attributes = response.headers["set-cookie"].split("; ")
+    name, refresh_token = cookie.split("=", 1)
+    assert name == "refresh_token"
+    assert decode_token(refresh_token, "refresh")["sub"] == "7"
+    assert {item.lower() for item in attributes} == {
+        "httponly",
+        "secure",
+        "samesite=lax",
+        "path=/",
+        "max-age=604800",
+    }
+
+
+def test_cookie_is_not_secure_when_disabled_for_local_http(client, session, monkeypatch):
+    monkeypatch.setattr(settings, "cookie_secure", False)
+    add_user(session)
+
+    assert "secure" not in log_in(client).headers["set-cookie"].lower()
+
+
+def test_email_is_case_insensitive(client, session):
+    add_user(session)
+
+    assert log_in(client, email="DAWID@Example.com").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("status", "email", "password"),
+    [
+        ("active", EMAIL, "wrong-password"),
+        ("active", "anonim@example.com", PASSWORD),
+        ("disabled", EMAIL, PASSWORD),
+    ],
+    ids=["wrong password", "unknown email", "disabled account"],
+)
+def test_every_failed_login_looks_the_same(client, session, status, email, password):
+    add_user(session, status=status)
+
+    response = log_in(client, email, password)
+
+    assert response.status_code == 401
+    assert response.headers["content-type"] == "application/problem+json"
+    assert "set-cookie" not in response.headers
+    assert response.json() == {
+        "type": "urn:drivesense:problem:unauthorized",
+        "title": "Unauthorized",
+        "status": 401,
+        "detail": "Invalid email or password.",
+        "instance": LOGIN_URL,
+    }
+
+
+def test_old_hash_is_upgraded_on_login(client, session):
+    weak_hash = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
+    user = add_user(session, password_hash=weak_hash)
+
+    assert log_in(client).status_code == 200
+
+    session.rollback()
+    assert not password_hasher.check_needs_rehash(user.password_hash)
+    assert verify_password(PASSWORD, user.password_hash)
+
+
+def test_password_hash_uses_parameters_from_adr():
+    assert hash_password(PASSWORD).startswith("$argon2id$v=19$m=65536,t=3,p=1$")
+
+
+def test_invalid_fields_give_422_without_echoing_password(client):
+    too_long = "x" * 129
+
+    response = log_in(client, email="not-an-email", password=too_long)
+
+    assert response.status_code == 422
+    assert response.headers["content-type"] == "application/problem+json"
+    problem = response.json()
+    assert problem["type"] == "urn:drivesense:problem:validation"
+    assert [error["field"] for error in problem["errors"]] == ["email", "password"]
+    assert too_long not in response.text
+
+
+def test_broken_json_gives_400(client):
+    response = client.post(
+        LOGIN_URL, content='{"email":', headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["type"] == "urn:drivesense:problem:bad-request"
+
+
+def test_unknown_path_uses_problem_format(client):
+    response = client.get("/api/v1/nope")
+
+    assert response.status_code == 404
+    assert response.json()["type"] == "urn:drivesense:problem:not-found"
+
+
+def test_nested_field_path_matches_contract():
+
+    assert _field_path(("body", "telemetry", 1, "t")) == "telemetry[1].t"
+    assert _field_path(("body",)) == "body"
