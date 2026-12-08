@@ -1,5 +1,8 @@
 # pytest backend/tests/test_login.py -v
 
+from datetime import UTC, datetime, timedelta
+
+import jwt
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
@@ -9,12 +12,20 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.errors import _field_path
 from app.core.config import settings
-from app.core.security import decode_token, hash_password, password_hasher, verify_password
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    hash_password,
+    password_hasher,
+    verify_password,
+)
 from app.db.session import get_session
 from app.main import app
 from app.models import User
 
 LOGIN_URL = "/api/v1/auth/login"
+REFRESH_URL = "/api/v1/auth/refresh"
 EMAIL = "dawid@example.com"
 PASSWORD = "example-password"
 
@@ -164,3 +175,69 @@ def test_nested_field_path_matches_contract():
 
     assert _field_path(("body", "telemetry", 1, "t")) == "telemetry[1].t"
     assert _field_path(("body",)) == "body"
+
+
+def refresh_with(client, token):
+    client.cookies.set("refresh_token", token)
+    return client.post(REFRESH_URL)
+
+
+def signed_refresh_token(sub="7", age=timedelta()):
+    issued = datetime.now(UTC) - age
+    payload = {"sub": sub, "type": "refresh", "iat": issued, "exp": issued + timedelta(days=7)}
+    return jwt.encode(payload, settings.jwt_secret.get_secret_value(), algorithm="HS256")
+
+
+def test_refresh_uses_cookie_from_login_and_does_not_extend_session(client, session, monkeypatch):
+    monkeypatch.setattr(settings, "cookie_secure", False)
+    add_user(session)
+    log_in(client)
+
+    response = client.post(REFRESH_URL)
+
+    assert response.status_code == 200
+    assert (response.json()["token_type"], response.json()["expires_in"]) == ("bearer", 900)
+    assert decode_token(response.json()["access_token"], "access")["sub"] == "7"
+    assert "set-cookie" not in response.headers
+
+
+def test_refresh_takes_current_role_from_database(client, session):
+    user = add_user(session, role="driver")
+    token = create_refresh_token(user.id)
+    user.role = "admin"
+    session.commit()
+
+    response = refresh_with(client, token)
+
+    assert decode_token(response.json()["access_token"], "access")["role"] == "admin"
+
+
+@pytest.mark.parametrize(
+    ("status", "token"),
+    [
+        ("active", None),
+        ("active", "not-a-jwt"),
+        ("active", create_access_token(7, "mechanic")),
+        ("active", signed_refresh_token(age=timedelta(days=8))),
+        ("active", signed_refresh_token(sub="abc")),
+        ("active", create_refresh_token(999)),
+        ("disabled", create_refresh_token(7)),
+    ],
+    ids=[
+        "no cookie",
+        "garbage",
+        "access token",
+        "expired",
+        "non-numeric sub",
+        "deleted user",
+        "disabled user",
+    ],
+)
+def test_refresh_is_rejected(client, session, status, token):
+    add_user(session, status=status)
+
+    response = client.post(REFRESH_URL) if token is None else refresh_with(client, token)
+
+    assert response.status_code == 401
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["type"] == "urn:drivesense:problem:unauthorized"

@@ -1,6 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+import jwt
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,7 @@ from app.core.security import (
     REFRESH_TOKEN_LIFETIME,
     create_access_token,
     create_refresh_token,
+    decode_token,
     hash_password,
     password_hasher,
     verify_password,
@@ -51,6 +53,34 @@ def login(
         httponly=True,
         samesite="lax",
     )
+    return _access_token_response(user)
+
+
+@router.post("/refresh")
+def refresh(
+    session: Annotated[Session, Depends(get_session)],
+    # domyślnie None: brak ciasteczka ma dać 401, a nie 422
+    refresh_token: Annotated[str | None, Cookie()] = None,
+) -> AccessTokenResponse:
+    unauthorized = HTTPException(401, "Invalid or expired refresh token.")
+    if refresh_token is None:
+        raise unauthorized
+
+    try:
+        user_id = int(decode_token(refresh_token, "refresh")["sub"])
+    except (jwt.InvalidTokenError, ValueError):
+        raise unauthorized from None
+
+    # rola i status prosto z bazy, bo mogły się zmienić od logowania
+    user = session.get(User, user_id)
+    if user is None or user.status != "active":
+        raise unauthorized
+
+    # celowo bez nowego ciasteczka: sesja kończy się 7 dni po logowaniu
+    return _access_token_response(user)
+
+
+def _access_token_response(user: User) -> AccessTokenResponse:
     return AccessTokenResponse(
         access_token=create_access_token(user.id, user.role),
         expires_in=int(ACCESS_TOKEN_LIFETIME.total_seconds()),
