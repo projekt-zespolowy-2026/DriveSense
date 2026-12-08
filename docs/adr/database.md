@@ -105,9 +105,9 @@ Enumy są reprezentowane jako `TEXT` + nazwany `CHECK`, nie jako natywny typ `EN
 
 ### Konwencje nazewnictwa
 
-- SQLAlchemy używa globalnej `naming_convention` dla PK, FK, UQ, CK i IX.
+- SQLAlchemy używa globalnej `naming_convention` dla kluczy głównych, obcych i unikalnych, ograniczeń `CHECK` i indeksów.
 - Tabele i kolumny są w `snake_case`; tabele w liczbie mnogiej.
-- Wzorce: `pk_<table>`, `fk_<table>_<column>_<referred_table>`, `uq_<table>_<column>`, `ck_<table>_<constraint>`, `ix_<table>_<column>`.
+- Wzorce: `primary_key_<table>`, `foreign_key_<table>_<column>_<referred_table>`, `unique_<table>_<column>`, `check_<table>_<constraint>`, `index_<table>_<column>`.
 
 **Rozważone odrzucone opcje:** SQLite lub MySQL (gorsza zgodność z JSONB, `timestamptz` i ograniczeniami); MongoDB (relacyjne zapytania i więzy są tu potrzebne); TimescaleDB (nadmiarowe dla MVP); `create_all` zamiast Alembica (brak historii migracji); automatyczne migracje przy starcie API (wyścig replik); natywny `ENUM` (trudne zmiany wartości); UUID jako PK (większe indeksy bez korzyści); `TIMESTAMP` bez strefy (niejednoznaczne czasy); `FLOAT` dla pomiarów (dryf precyzji); `citext` (wystarczy lowercase + `CHECK`); GIN na JSONB od razu (brak zapytań); dodanie `source` do klucza unikalnego (osłabia idempotencję); pozostawienie kolizji fixture'ów i izolacja testów (wybrano przesunięcie jednego fixture'u).
 
