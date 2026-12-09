@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, users
+from app.api import auth, dtc, users
 from app.api.errors import register_error_handlers
 from app.core.config import settings
 
@@ -8,6 +8,7 @@ app = FastAPI(title=settings.app_name)
 register_error_handlers(app)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
+app.include_router(dtc.router, prefix="/api/v1")
 
 
 @app.get("/health")
