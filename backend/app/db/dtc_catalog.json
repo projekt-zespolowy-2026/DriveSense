@@ -1,0 +1,51 @@
+[
+  {
+    "code": "P0115",
+    "description_pl": "Usterka obwodu czujnika temperatury cieczy chłodzącej silnika",
+    "severity": "moderate",
+    "driver_advice": "Możesz ostrożnie dojechać do serwisu, ale wskaźnik temperatury może pokazywać błędne wartości, bo korzysta z uszkodzonego czujnika. Jeśli spod maski leci para, zapali się czerwona kontrolka temperatury albo silnik zacznie tracić moc, zatrzymaj się w bezpiecznym miejscu i wyłącz silnik.",
+    "mechanic_advice": "Sprawdź czujnik ECT (czujnik temperatury cieczy chłodzącej): zmierz jego rezystancję w kilku temperaturach i porównaj z charakterystyką producenta. Sprawdź wtyczkę i wiązkę pod kątem przerwy lub zwarcia oraz napięcie odniesienia 5 V. Stały odczyt około −40 °C zwykle oznacza przerwę w obwodzie, a skrajnie wysoki (około 130 °C i więcej) zwarcie do masy."
+  },
+  {
+    "code": "P0128",
+    "description_pl": "Temperatura cieczy chłodzącej poniżej temperatury regulacji termostatu",
+    "severity": "info",
+    "driver_advice": "Silnik nagrzewa się wolniej, niż powinien. Jazda jest bezpieczna, ale może wzrosnąć spalanie, a ogrzewanie może słabiej grzać. Zgłoś to przy najbliższym przeglądzie.",
+    "mechanic_advice": "Najczęstsza przyczyna to termostat zacięty w pozycji otwartej. Sprawdź poziom cieczy chłodzącej, porównaj czas nagrzewania z odczytem czujnika ECT (czujnika temperatury cieczy chłodzącej) i zweryfikuj wiarygodność jego wskazań, np. termometrem na podczerwień przy obudowie termostatu."
+  },
+  {
+    "code": "P0171",
+    "description_pl": "Mieszanka zbyt uboga – za mało paliwa w stosunku do powietrza",
+    "severity": "moderate",
+    "driver_advice": "Silnik może pracować nierówno i gorzej przyspieszać. Unikaj dużych obciążeń i umów wizytę w serwisie.",
+    "mechanic_advice": "Sprawdź szczelność układu dolotowego i przewodów podciśnienia (także odmy, PCV), przepływomierz powietrza (MAF), ciśnienie paliwa, wtryskiwacze i przednią sondę lambda. Przeanalizuj krótko- i długoterminowe korekty paliwowe. Jeśli korekty maleją przy wyższych obrotach, szukaj nieszczelności podciśnienia. Jeśli są stałe w całym zakresie obrotów, szukaj problemu z MAF lub zasilaniem paliwem."
+  },
+  {
+    "code": "P0217",
+    "description_pl": "Przegrzanie silnika (zbyt wysoka temperatura cieczy chłodzącej)",
+    "severity": "critical",
+    "driver_advice": "Zatrzymaj się w bezpiecznym miejscu i wyłącz silnik. Nie otwieraj korka chłodnicy ani zbiornika wyrównawczego, dopóki silnik nie ostygnie: gorąca ciecz może cię poparzyć. Dalsza jazda grozi poważnym uszkodzeniem silnika. Wezwij pomoc drogową.",
+    "mechanic_advice": "Najpierw potwierdź rzeczywistą temperaturę (termometr na podczerwień) i wiarygodność czujnika ECT (czujnika temperatury cieczy chłodzącej). Następnie sprawdź poziom i szczelność układu chłodzenia, pracę wentylatora, termostat, pompę cieczy i drożność chłodnicy. Wyklucz uszkodzoną uszczelkę pod głowicą testem na obecność spalin (CO₂) w cieczy chłodzącej."
+  },
+  {
+    "code": "P0300",
+    "description_pl": "Wykryto wypadanie zapłonu w losowych lub kilku cylindrach",
+    "severity": "critical",
+    "driver_advice": "Silnik pracuje nierówno. Jeśli żółta kontrolka silnika miga, zatrzymaj się w bezpiecznym miejscu i nie jedź dalej, bo grozi to uszkodzeniem katalizatora; wezwij pomoc drogową. Jeśli kontrolka świeci się stale, jedź spokojnie i bez gwałtownego przyspieszania prosto do serwisu.",
+    "mechanic_advice": "Sprawdź świece, cewki i przewody zapłonowe, wtryskiwacze, ciśnienie paliwa, szczelność dolotu oraz kompresję. Przeanalizuj liczniki wypadania zapłonu dla poszczególnych cylindrów i korekty paliwowe (krótko- i długoterminowe)."
+  },
+  {
+    "code": "P0420",
+    "description_pl": "Sprawność katalizatora poniżej progu",
+    "severity": "moderate",
+    "driver_advice": "Jazda jest możliwa, ale auto wydziela więcej szkodliwych substancji i z zapaloną kontrolką silnika nie przejdzie badania technicznego. Umów wizytę w serwisie.",
+    "mechanic_advice": "Porównaj przebiegi sygnałów sond lambda przed i za katalizatorem: sygnał tylnej sondy powinien być płaski. Zanim wymienisz katalizator, wyklucz nieszczelność wydechu, usterkę sondy oraz przyczyny źródłowe (wypadanie zapłonu, zbyt bogata mieszanka, spalanie oleju)."
+  },
+  {
+    "code": "P0456",
+    "description_pl": "Bardzo mała nieszczelność w układzie pochłaniania par paliwa (EVAP)",
+    "severity": "info",
+    "driver_advice": "Sprawdź, czy korek wlewu paliwa jest dobrze dokręcony (do kliknięcia). Usterka nie wpływa na bezpieczeństwo jazdy. Kontrolka może zgasnąć sama po kilku dniach jazdy.",
+    "mechanic_advice": "Sprawdź uszczelkę korka wlewu, przewody układu EVAP (układu kontroli emisji par paliwa), zawór odpowietrzający pochłaniacza z węglem aktywnym (vent) i zawór oczyszczania (purge). Nieszczelność zlokalizuj testem dymnym."
+  }
+]
