@@ -106,3 +106,44 @@ def test_invalid_query_gives_422(client, params):
 
 def test_requires_token(client):
     assert client.get(DTC_URL).status_code == 401
+
+
+def get_dtc_detail(client, code, role="mechanic"):
+    headers = {"Authorization": f"Bearer {create_access_token(1, role)}"}
+    return client.get(f"{DTC_URL}/{code}", headers=headers)
+
+
+@pytest.mark.parametrize("role", ["mechanic", "admin"])
+def test_detail_gives_full_entry_to_mechanic_and_admin(client, role):
+    entry = next(e for e in CATALOG if e.code == "P0115")
+
+    response = get_dtc_detail(client, "P0115", role)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "code": entry.code,
+        "description_pl": entry.description_pl,
+        "severity": entry.severity,
+        "driver_advice": entry.driver_advice,
+        "mechanic_advice": entry.mechanic_advice,
+    }
+
+
+def test_detail_hides_mechanic_advice_from_driver(client):
+    body = get_dtc_detail(client, "P0115", "driver").json()
+
+    assert body["code"] == "P0115"
+    assert "mechanic_advice" not in body
+
+
+@pytest.mark.parametrize("code", ["P9999", "p0115", "XYZ"])
+def test_detail_of_unknown_code_gives_404(client, code):
+    response = get_dtc_detail(client, code)
+
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["type"] == "urn:drivesense:problem:not-found"
+
+
+def test_detail_requires_token(client):
+    assert client.get(f"{DTC_URL}/P0115").status_code == 401

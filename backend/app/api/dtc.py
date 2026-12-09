@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -37,3 +37,15 @@ def list_dtc(
     entries = session.scalars(query.order_by(DtcCatalog.code).limit(limit).offset(offset))
     items = [to_response(entry, current_user.role) for entry in entries]
     return DtcCodeList(total=total, limit=limit, offset=offset, items=items)
+
+
+@router.get("/{code}", response_model=DtcCodeResponse, response_model_exclude_none=True)
+def get_dtc(
+    code: str,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> DtcCodeResponse:
+    entry = session.get(DtcCatalog, code)
+    if entry is None:
+        raise HTTPException(404, f"DTC code {code} is not in the catalog.")
+    return to_response(entry, current_user.role)
