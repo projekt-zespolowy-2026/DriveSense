@@ -102,3 +102,51 @@ def test_only_admin_has_access(client, role):
 
 def test_requires_token(client):
     assert client.get(URL).status_code == 401
+
+
+def test_gets_one_device_without_token(client):
+    create(client, vehicle_id=1)
+
+    response = client.get(f"{URL}/1", headers=auth())
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": 1,
+        "device_id": "ESP32",
+        "vehicle_id": 1,
+        "status": "active",
+        "last_seen_at": None,
+    }
+
+
+def test_update_changes_only_sent_fields(client):
+    create(client, vehicle_id=1)
+
+    revoked = client.patch(f"{URL}/1", headers=auth(), json={"status": "revoked"}).json()
+    unassigned = client.patch(f"{URL}/1", headers=auth(), json={"vehicle_id": None}).json()
+
+    assert (revoked["status"], revoked["vehicle_id"]) == ("revoked", 1)
+    assert (unassigned["status"], unassigned["vehicle_id"]) == ("revoked", None)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"status": None}, {"status": "deleted"}, {"vehicle_id": 999}],
+    ids=["empty", "null status", "unknown status", "unknown vehicle"],
+)
+def test_invalid_update_gives_422(client, body):
+    create(client)
+
+    assert client.patch(f"{URL}/1", headers=auth(), json=body).status_code == 422
+
+
+def test_missing_device_gives_404(client):
+    assert client.get(f"{URL}/999", headers=auth()).status_code == 404
+    assert client.patch(f"{URL}/999", headers=auth(), json={"status": "active"}).status_code == 404
+
+
+@pytest.mark.parametrize("role", ["driver", "mechanic"])
+def test_only_admin_can_read_or_update_one_device(client, role):
+    assert client.get(f"{URL}/1", headers=auth(role)).status_code == 403
+    response = client.patch(f"{URL}/1", headers=auth(role), json={"status": "revoked"})
+    assert response.status_code == 403
