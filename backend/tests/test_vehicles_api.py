@@ -106,3 +106,60 @@ def test_admin_creates_vehicle(client):
 
     assert response.status_code == 201
     assert response.json() == NEW_VEHICLE | {"id": 4, "owner_id": 2, "status": "active"}
+
+
+@pytest.mark.parametrize("role, vehicle_id", [("driver", 1), ("mechanic", 2), ("admin", 3)])
+def test_gets_vehicle_allowed_for_role(client, role, vehicle_id):
+    response = client.get(f"{URL}/{vehicle_id}", headers=auth(role))
+
+    assert response.status_code == 200
+    assert response.json()["id"] == vehicle_id
+
+
+@pytest.mark.parametrize("vehicle_id", [2, 3, 999])
+def test_driver_gets_404_for_foreign_or_missing_vehicle(client, vehicle_id):
+    response = client.get(f"{URL}/{vehicle_id}", headers=auth("driver"))
+
+    assert response.status_code == 404
+    assert response.json()["type"] == "urn:drivesense:problem:not-found"
+
+
+def test_admin_updates_only_sent_fields(client):
+    change = {"owner_id": 2, "status": "inactive", "vin": "WVGZZZ1TZ6W999999"}
+
+    response = client.patch(f"{URL}/1", headers=auth("admin"), json=change)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": 1,
+        "vin": "WVGZZZ1TZ6W000001",
+        "make": "VW",
+        "model": "Golf",
+        "year": 2010,
+        "owner_id": 2,
+        "status": "inactive",
+    }
+
+
+def test_admin_can_unassign_owner(client):
+    response = client.patch(f"{URL}/1", headers=auth("admin"), json={"owner_id": None})
+
+    assert response.json()["owner_id"] is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"vin": "WVGZZZ1TZ6W999999"}, {"make": None}, {"status": "deleted"}, {"owner_id": 999}],
+    ids=["empty", "only vin", "null make", "unknown status", "unknown owner"],
+)
+def test_invalid_update_gives_422(client, body):
+    assert client.patch(f"{URL}/1", headers=auth("admin"), json=body).status_code == 422
+
+
+@pytest.mark.parametrize("role", ["driver", "mechanic"])
+def test_only_admin_can_update(client, role):
+    assert client.patch(f"{URL}/1", headers=auth(role), json={"make": "X"}).status_code == 403
+
+
+def test_update_of_missing_vehicle_gives_404(client):
+    assert client.patch(f"{URL}/999", headers=auth("admin"), json={"make": "X"}).status_code == 404

@@ -1,16 +1,32 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 VehicleStatus = Literal["active", "inactive"]
+Year = Annotated[int, Field(ge=0, le=9999)]
+OwnerId = Annotated[int, Field(ge=1, le=1234567)]
 
 
 class VehicleCreate(BaseModel):
     vin: str = Field(pattern=r"^[A-HJ-NPR-Z0-9]{17}$")
     make: str
     model: str
-    year: int = Field(ge=0, le=9999)
-    owner_id: int | None = Field(default=None, ge=1, le=1234567)
+    year: Year
+    owner_id: OwnerId | None = None
+
+
+class VehicleUpdate(BaseModel):
+    make: str = None
+    model: str = None
+    year: Year = None
+    owner_id: OwnerId | None = None
+    status: VehicleStatus = None
+
+    @model_validator(mode="after")
+    def require_any_field(self):
+        if not self.model_fields_set:
+            raise ValueError("Provide at least one field to change.")
+        return self
 
 
 class VehicleResponse(BaseModel):
