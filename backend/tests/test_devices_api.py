@@ -1,0 +1,104 @@
+import hashlib
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.core.security import create_access_token
+from app.db.session import get_session
+from app.main import app
+from app.models import Device, Vehicle
+
+URL = "/api/v1/devices"
+
+
+@pytest.fixture
+def session():
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE TABLE vehicles (id INTEGER PRIMARY KEY, vin TEXT, make TEXT, model TEXT,"
+            " year INTEGER, owner_id INTEGER, status TEXT DEFAULT 'active')"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE devices (id INTEGER PRIMARY KEY, device_id TEXT UNIQUE,"
+            " vehicle_id INTEGER, token_hash BLOB UNIQUE, status TEXT DEFAULT 'active',"
+            " last_seen_at TIMESTAMP)"
+        )
+    with Session(engine) as session:
+        session.add(Vehicle(id=1, vin="WVGZZZ1TZ6W000001", make="VW", model="Golf", year=2010))
+        session.commit()
+        yield session
+    engine.dispose()
+
+
+@pytest.fixture
+def client(session):
+    app.dependency_overrides[get_session] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def auth(role="admin"):
+    return {"Authorization": f"Bearer {create_access_token(1, role)}"}
+
+
+def create(client, **body):
+    return client.post(URL, headers=auth(), json={"device_id": "ESP32"} | body)
+
+
+def test_creates_device_and_stores_only_token_hash(client, session):
+    response = create(client, vehicle_id=1)
+
+    assert response.status_code == 201
+    body = response.json()
+    token = body.pop("token")
+    assert body == {
+        "id": 1,
+        "device_id": "ESP32",
+        "vehicle_id": 1,
+        "status": "active",
+        "last_seen_at": None,
+    }
+    stored = session.scalar(select(Device.token_hash))
+    assert stored == hashlib.sha256(token.encode()).digest()
+
+
+def test_list_paginates_and_never_shows_token(client):
+    create(client, device_id="A")
+    create(client, device_id="B")
+
+    body = client.get(URL, headers=auth(), params={"limit": 1, "offset": 1}).json()
+
+    assert (body["total"], body["limit"], body["offset"]) == (2, 1, 1)
+    assert [item["device_id"] for item in body["items"]] == ["B"]
+    assert not {"token", "token_hash"} & body["items"][0].keys()
+
+
+def test_duplicate_device_id_gives_409(client):
+    create(client)
+
+    assert create(client).status_code == 409
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"device_id": ""}, {"device_id": "x" * 65}, {"vehicle_id": 999}],
+    ids=["empty id", "id too long", "unknown vehicle"],
+)
+def test_invalid_body_gives_422(client, body):
+    assert create(client, **body).status_code == 422
+
+
+@pytest.mark.parametrize("role", ["driver", "mechanic"])
+def test_only_admin_has_access(client, role):
+    assert client.get(URL, headers=auth(role)).status_code == 403
+    assert client.post(URL, headers=auth(role), json={"device_id": "X"}).status_code == 403
+
+
+def test_requires_token(client):
+    assert client.get(URL).status_code == 401
