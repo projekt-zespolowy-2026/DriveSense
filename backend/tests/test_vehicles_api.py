@@ -163,3 +163,11 @@ def test_only_admin_can_update(client, role):
 
 def test_update_of_missing_vehicle_gives_404(client):
     assert client.patch(f"{URL}/999", headers=auth("admin"), json={"make": "X"}).status_code == 404
+
+
+@pytest.mark.parametrize("field", ["make", "model"])
+def test_nul_character_gives_422(client, field):
+    body = {field: "a\x00"}
+
+    assert client.post(URL, headers=auth("admin"), json=NEW_VEHICLE | body).status_code == 422
+    assert client.patch(f"{URL}/1", headers=auth("admin"), json=body).status_code == 422

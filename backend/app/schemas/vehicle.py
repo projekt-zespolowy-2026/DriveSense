@@ -5,19 +5,22 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 VehicleStatus = Literal["active", "inactive"]
 Year = Annotated[int, Field(ge=0, le=9999)]
 OwnerId = Annotated[int, Field(ge=1, le=1234567)]
+# Postgres nie zapisze znaku NUL w tekście, więc odrzucamy go już tutaj
+NO_NUL = r"^[^\x00]*$"
+Text = Annotated[str, Field(pattern=NO_NUL)]
 
 
 class VehicleCreate(BaseModel):
     vin: str = Field(pattern=r"^[A-HJ-NPR-Z0-9]{17}$")
-    make: str
-    model: str
+    make: Text
+    model: Text
     year: Year
     owner_id: OwnerId | None = None
 
 
 class VehicleUpdate(BaseModel):
-    make: str = None
-    model: str = None
+    make: Text = None
+    model: Text = None
     year: Year = None
     owner_id: OwnerId | None = None
     status: VehicleStatus = None

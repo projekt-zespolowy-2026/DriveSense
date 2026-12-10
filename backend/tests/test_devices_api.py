@@ -87,8 +87,8 @@ def test_duplicate_device_id_gives_409(client):
 
 @pytest.mark.parametrize(
     "body",
-    [{"device_id": ""}, {"device_id": "x" * 65}, {"vehicle_id": 999}],
-    ids=["empty id", "id too long", "unknown vehicle"],
+    [{"device_id": ""}, {"device_id": "x" * 65}, {"device_id": "a\x00"}, {"vehicle_id": 999}],
+    ids=["empty id", "id too long", "nul in id", "unknown vehicle"],
 )
 def test_invalid_body_gives_422(client, body):
     assert create(client, **body).status_code == 422
