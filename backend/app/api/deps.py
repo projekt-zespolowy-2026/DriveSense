@@ -3,12 +3,19 @@ from typing import Annotated, NamedTuple, get_args
 
 import jwt
 from fastapi import Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.core.security import decode_token
+from app.core.security import decode_token, hash_device_token
+from app.db.session import get_session
+from app.models import Device
 from app.schemas.user import Role
 
 bearer_scheme = HTTPBearer(scheme_name="BearerAuth", auto_error=False)
+device_token_scheme = APIKeyHeader(
+    name="X-Device-Token", scheme_name="DeviceToken", auto_error=False
+)
 
 
 class CurrentUser(NamedTuple):
@@ -38,6 +45,20 @@ def get_current_user(
     if user.role not in get_args(Role):
         raise unauthorized
     return user
+
+
+def get_device_by_token(
+    token: Annotated[str | None, Depends(device_token_scheme)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Device:
+    device = None
+    if token is not None:
+        device = session.scalar(select(Device).where(Device.token_hash == hash_device_token(token)))
+    if device is None:
+        raise HTTPException(401, "Missing or invalid device token.")
+    if device.status != "active":
+        raise HTTPException(403, "Device is revoked.")
+    return device
 
 
 def require_role(*allowed_roles: Role) -> Callable[[CurrentUser], CurrentUser]:
