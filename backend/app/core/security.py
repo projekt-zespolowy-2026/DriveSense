@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -26,6 +28,15 @@ def verify_password(password: str, password_hash: str) -> bool:
     # także uszkodzony hash w bazie: ma dać odmowę (401), a nie błąd serwera (500)
     except (VerificationError, InvalidHashError):
         return False
+
+
+def generate_device_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_device_token(token: str) -> bytes:
+    # SHA-256 wystarcza, bo token jest losowy (256 bitów); Argon2id jest dla haseł
+    return hashlib.sha256(token.encode()).digest()
 
 
 def create_access_token(user_id: int, role: str) -> str:

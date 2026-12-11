@@ -1,5 +1,3 @@
-import hashlib
-import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
@@ -9,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
+from app.core.security import generate_device_token, hash_device_token
 from app.db.session import get_session
 from app.models import Device, Vehicle
 from app.schemas.device import (
@@ -65,8 +64,8 @@ def create_device(
 ) -> DeviceWithToken:
     check_vehicle_exists(session, data.vehicle_id)
 
-    token = secrets.token_urlsafe(32)
-    device = Device(**data.model_dump(), token_hash=hashlib.sha256(token.encode()).digest())
+    token = generate_device_token()
+    device = Device(**data.model_dump(), token_hash=hash_device_token(token))
     session.add(device)
     try:
         session.commit()
