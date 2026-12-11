@@ -45,6 +45,10 @@ def find_device(session: Session, device_pk: int) -> Device:
     return device
 
 
+def with_token(device: Device, token: str) -> DeviceWithToken:
+    return DeviceWithToken(**DeviceResponse.model_validate(device).model_dump(), token=token)
+
+
 @router.get("", response_model=DeviceList)
 def list_devices(
     session: Annotated[Session, Depends(get_session)],
@@ -72,7 +76,20 @@ def create_device(
     except IntegrityError:
         session.rollback()
         raise HTTPException(409, f"Device {data.device_id} already exists.") from None
-    return DeviceWithToken(**DeviceResponse.model_validate(device).model_dump(), token=token)
+    return with_token(device, token)
+
+
+@router.post("/{device_pk}/token", response_model=DeviceWithToken)
+def rotate_device_token(
+    device_pk: DevicePk,
+    session: Annotated[Session, Depends(get_session)],
+) -> DeviceWithToken:
+    device = find_device(session, device_pk)
+
+    token = generate_device_token()
+    device.token_hash = hash_device_token(token)
+    session.commit()
+    return with_token(device, token)
 
 
 @router.get("/{device_pk}", response_model=DeviceResponse)

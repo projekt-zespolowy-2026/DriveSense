@@ -68,6 +68,29 @@ def test_creates_device_and_stores_only_token_hash(client, session):
     assert stored == hashlib.sha256(token.encode()).digest()
 
 
+def test_rotation_replaces_token_and_keeps_status(client, session):
+    old_token = create(client).json()["token"]
+    client.patch(f"{URL}/1", headers=auth(), json={"status": "revoked"})
+
+    response = client.post(f"{URL}/1/token", headers=auth())
+
+    assert response.status_code == 200
+    new_token = response.json()["token"]
+    assert new_token != old_token
+    assert response.json()["status"] == "revoked"
+    stored = session.scalar(select(Device.token_hash))
+    assert stored == hashlib.sha256(new_token.encode()).digest()
+
+
+def test_rotation_for_missing_device_gives_404(client):
+    assert client.post(f"{URL}/999/token", headers=auth()).status_code == 404
+
+
+@pytest.mark.parametrize("role", ["driver", "mechanic"])
+def test_only_admin_can_rotate_token(client, role):
+    assert client.post(f"{URL}/1/token", headers=auth(role)).status_code == 403
+
+
 def test_list_paginates_and_never_shows_token(client):
     create(client, device_id="A")
     create(client, device_id="B")
