@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -193,3 +193,28 @@ def test_parallel_upload_returns_stored_trip(client, session, monkeypatch):
     assert second.status_code == 200
     assert second.json() == first.json() | {"duplicate": True}
     assert count(session, Trip) == 1
+
+
+def last_seen(session):
+    return session.scalar(select(Device.last_seen_at).where(Device.device_id == "ESP32"))
+
+
+def test_new_and_duplicate_upload_update_last_seen(client, session):
+    assert send(client).status_code == 201
+    assert last_seen(session) is not None
+
+    session.execute(update(Device).values(last_seen_at=None))
+    session.commit()
+
+    assert send(client).status_code == 200
+    assert last_seen(session) is not None
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"vin": "WVGZZZ1TZ6W999999"}, {"dtc_codes": ["P9999"]}, {"telemetry": []}],
+    ids=["403", "422 unknown dtc", "422 payload"],
+)
+def test_rejected_upload_leaves_last_seen_empty(client, session, changes):
+    assert send(client, **changes).status_code in (403, 422)
+    assert last_seen(session) is None

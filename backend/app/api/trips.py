@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -68,6 +68,7 @@ def save_trip(session: Session, device: Device, data: TripIngest) -> Trip:
         TelemetrySample(trip_id=trip.id, **sample.model_dump()) for sample in data.telemetry
     )
     session.add_all(TripDtc(trip_id=trip.id, dtc_code=code) for code in data.dtc_codes)
+    device.last_seen_at = datetime.now(UTC)
     session.commit()
     return trip
 
@@ -92,4 +93,6 @@ def ingest_trip(
             if trip is None:
                 raise
     response.status_code = 200
+    device.last_seen_at = datetime.now(UTC)
+    session.commit()
     return to_result(session, trip, duplicate=True)
