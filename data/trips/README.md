@@ -15,7 +15,7 @@ Walidacja fixture'ów używa modelu Pydantic `TripIngest` (`backend/app/schemas/
 | Pole | Typ | Jednostka / format | Opis |
 | --- | --- | --- | --- |
 | `device_id` | string | — | Identyfikator urządzenia ESP32 (np. `ESP32`) |
-| `vin` | string \| null | ISO 3779 (17 znaków) | Numer VIN (opcjonalny; brak = backend dopasuje/utworzy pojazd) |
+| `vin` | string \| null | ISO 3779 (17 znaków) | Numer VIN (opcjonalny). Jeśli jest, musi pasować do pojazdu przypisanego do urządzenia (inaczej 403); brak = trasa trafia do tego pojazdu |
 | `start_time` | string | ISO 8601 UTC (`…Z`) | Początek trasy |
 | `end_time` | string | ISO 8601 UTC | Koniec trasy (`>= start_time`) |
 | `dtc_codes` | string[] | `P####` | Aktywne kody DTC (puste = brak usterek) |
