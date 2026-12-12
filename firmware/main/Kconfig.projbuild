@@ -1,0 +1,33 @@
+menu "DriveSense Configuration"
+
+    config DRIVESENSE_WIFI_SSID
+        string "Wi-Fi SSID"
+        default ""
+        help
+            Wi-Fi network name (2.4 GHz). Stored locally in ignored sdkconfig.
+
+    config DRIVESENSE_WIFI_PASSWORD
+        string "Wi-Fi Password"
+        default ""
+        help
+            Wi-Fi password (WPA2/WPA3). Never commit real credentials to Git.
+
+    config DRIVESENSE_WIFI_MAX_RETRY
+        int "Maximum Wi-Fi reconnect retries"
+        default 5
+        help
+            Maximum number of reconnect attempts before giving up on boot.
+
+    config DRIVESENSE_BACKEND_URL
+        string "Backend base URL"
+        default "http://192.168.1.100:8000"
+        help
+            Base URL of the DriveSense API server (used by HTTP upload).
+
+    config DRIVESENSE_DEVICE_TOKEN
+        string "Device token (X-Device-Token)"
+        default ""
+        help
+            Opaque device token issued by DriveSense admin for POST /api/v1/trips.
+
+endmenu
