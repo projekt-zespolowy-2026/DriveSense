@@ -1,11 +1,14 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_device_by_token
 from app.db.session import get_session
-from app.models import Device, Vehicle
+from app.models import Device, DtcCatalog, TelemetrySample, Trip, TripDtc, Vehicle
+from app.schemas.trip import TripIngestResult, TripResponse
 from app.schemas.trip_ingest import TripIngest
 
 router = APIRouter(prefix="/trips", tags=["trips"])
@@ -20,12 +23,49 @@ def check_device_identity(session: Session, device: Device, trip: TripIngest) ->
         raise HTTPException(403, "vin does not match the vehicle assigned to the device.")
 
 
-@router.post("")
+# baza odrzuciłaby nieznany kod dopiero przy zapisie (błąd 500), więc sprawdzamy wcześniej
+def check_dtc_codes(session: Session, codes: list[str]) -> None:
+    known = set(session.scalars(select(DtcCatalog.code).where(DtcCatalog.code.in_(codes))))
+    errors = [
+        {
+            "loc": ("body", "dtc_codes", index),
+            "type": "unknown_dtc_code",
+            "msg": f"DTC code {code} is not in the catalog.",
+        }
+        for index, code in enumerate(codes)
+        if code not in known
+    ]
+    if errors:
+        raise RequestValidationError(errors)
+
+
+def save_trip(session: Session, device: Device, data: TripIngest) -> Trip:
+    trip = Trip(
+        device_id=device.device_id,
+        vehicle_id=device.vehicle_id,
+        vin=data.vin,
+        start_time=data.start_time,
+        end_time=data.end_time,
+        source="device",
+    )
+    session.add(trip)
+    session.flush()  # wykonuje INSERT w bazie żeby dostać trip.id, ale nie zatwierdza transakcji 
+    session.add_all(
+        TelemetrySample(trip_id=trip.id, **sample.model_dump()) for sample in data.telemetry
+    )
+    session.add_all(TripDtc(trip_id=trip.id, dtc_code=code) for code in data.dtc_codes)
+    session.commit()
+    return trip
+
+
+@router.post("", status_code=201)
 def ingest_trip(
     data: TripIngest,
     device: Annotated[Device, Depends(get_device_by_token)],
     session: Annotated[Session, Depends(get_session)],
-) -> None:
+) -> TripIngestResult:
     check_device_identity(session, device, data)
-    # zapis trasy dopiero w PZ-176
-    raise HTTPException(501, "Saving trips is not implemented yet.")
+    check_dtc_codes(session, data.dtc_codes)
+    trip = TripResponse.model_validate(save_trip(session, device, data))
+    trip.dtc_codes = data.dtc_codes
+    return TripIngestResult(trip=trip, duplicate=False)
