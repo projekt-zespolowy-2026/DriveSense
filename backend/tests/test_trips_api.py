@@ -10,6 +10,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from app.api import trips
 from app.core.security import create_access_token, hash_device_token
 from app.db.dtc_seed import load_dtc_catalog
 from app.db.session import get_session
@@ -168,3 +169,27 @@ def test_without_device_token_gives_401(client, headers):
 
 def test_invalid_payload_gives_422(client):
     assert send(client, telemetry=[]).status_code == 422
+
+
+def test_second_upload_returns_stored_trip(client, session):
+    first = send(client, dtc_codes=["P0115"])
+
+    second = send(client, dtc_codes=[])
+
+    assert second.status_code == 200
+    assert second.json() == first.json() | {"duplicate": True}
+    assert count(session, Trip) == 1
+    assert count(session, TelemetrySample) == 1
+
+
+def test_parallel_upload_returns_stored_trip(client, session, monkeypatch):
+    first = send(client)
+    real_find_trip = trips.find_trip
+    results = iter([lambda *args: None, real_find_trip])
+    monkeypatch.setattr(trips, "find_trip", lambda *args: next(results)(*args))
+
+    second = send(client)
+
+    assert second.status_code == 200
+    assert second.json() == first.json() | {"duplicate": True}
+    assert count(session, Trip) == 1
