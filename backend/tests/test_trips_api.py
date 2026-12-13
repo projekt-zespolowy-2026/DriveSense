@@ -218,3 +218,86 @@ def test_new_and_duplicate_upload_update_last_seen(client, session):
 def test_rejected_upload_leaves_last_seen_empty(client, session, changes):
     assert send(client, **changes).status_code in (403, 422)
     assert last_seen(session) is None
+
+
+def get_list(client, role="admin", user_id=1, **params):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+    return client.get(URL, headers=headers, params=params)
+
+
+@pytest.fixture
+def stored_trips(client, session):
+    session.execute(update(Vehicle).values(owner_id=7))
+    session.add(
+        Vehicle(id=2, vin="WVGZZZ1TZ6W000002", make="VW", model="Polo", year=2012, owner_id=8)
+    )
+    session.add(Device(device_id="ESP2", vehicle_id=2, token_hash=hash_device_token("two")))
+    session.commit()
+    send(client, dtc_codes=["P0115"])
+    send(
+        client,
+        start_time="2026-11-03T11:00:00Z",
+        end_time="2026-11-03T11:00:01Z",
+    )
+    send(
+        client,
+        {"X-Device-Token": "two"},
+        device_id="ESP2",
+        vin=None,
+        start_time="2026-11-02T11:00:00Z",
+        end_time="2026-11-02T11:00:01Z",
+    )
+
+
+def days(response):
+    return [item["start_time"][8:10] for item in response.json()["items"]]
+
+
+@pytest.mark.parametrize(
+    ("role", "user_id", "expected"),
+    [
+        ("admin", 1, ["03", "02", "01"]),
+        ("mechanic", 1, ["03", "02", "01"]),
+        ("driver", 7, ["03", "01"]),
+        ("driver", 8, ["02"]),
+        ("driver", 9, []),
+    ],
+)
+def test_list_is_newest_first_and_scoped_by_role(client, stored_trips, role, user_id, expected):
+    response = get_list(client, role, user_id)
+
+    assert response.status_code == 200
+    assert days(response) == expected
+    assert response.json()["total"] == len(expected)
+
+
+def test_list_returns_dtc_codes_of_each_trip(client, stored_trips):
+    items = get_list(client).json()["items"]
+
+    assert [item["dtc_codes"] for item in items] == [[], [], ["P0115"]]
+
+
+def test_list_is_paginated(client, stored_trips):
+    response = get_list(client, limit=1, offset=1)
+
+    assert days(response) == ["02"]
+    assert response.json()["total"] == 3
+
+
+@pytest.mark.parametrize(
+    ("role", "user_id", "vehicle_id", "expected"),
+    [("admin", 1, 2, ["02"]), ("driver", 7, 1, ["03", "01"]), ("driver", 7, 2, [])],
+    ids=["admin", "driver own", "driver foreign"],
+)
+def test_list_filters_by_vehicle(client, stored_trips, role, user_id, vehicle_id, expected):
+    assert days(get_list(client, role, user_id, vehicle_id=vehicle_id)) == expected
+
+
+@pytest.mark.parametrize("params", [{"limit": 201}, {"offset": -1}, {"vehicle_id": 0}])
+def test_list_rejects_bad_params(client, params):
+    assert get_list(client, **params).status_code == 422
+
+
+def test_list_without_token_gives_401(client):
+    assert client.get(URL).status_code == 401
+    assert client.get(URL, headers={"X-Device-Token": "good"}).status_code == 401

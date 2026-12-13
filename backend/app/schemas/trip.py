@@ -20,6 +20,13 @@ class TripResponse(BaseModel):
     created_at: datetime
 
 
+class TripList(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[TripResponse]
+
+
 class TripIngestResult(BaseModel):
     trip: TripResponse
     duplicate: bool

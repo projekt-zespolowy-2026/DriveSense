@@ -1,16 +1,16 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_device_by_token
+from app.api.deps import CurrentUser, get_current_user, get_device_by_token
 from app.db.session import get_session
 from app.models import Device, DtcCatalog, TelemetrySample, Trip, TripDtc, Vehicle
-from app.schemas.trip import TripIngestResult, TripResponse
+from app.schemas.trip import TripIngestResult, TripList, TripResponse
 from app.schemas.trip_ingest import TripIngest
 
 router = APIRouter(prefix="/trips", tags=["trips"])
@@ -30,11 +30,17 @@ def find_trip(session: Session, device_id: str, start_time: datetime) -> Trip | 
     return session.scalar(query)
 
 
+# trasy z bazy zamienia na odpowiedzi API; kody DTC pobiera dla wszystkich jednym zapytaniem
+def to_responses(session: Session, trips: list[Trip]) -> list[TripResponse]:
+    items = {trip.id: TripResponse.model_validate(trip) for trip in trips}
+    codes = select(TripDtc).where(TripDtc.trip_id.in_(items)).order_by(TripDtc.dtc_code)
+    for row in session.scalars(codes):
+        items[row.trip_id].dtc_codes.append(row.dtc_code)
+    return list(items.values())
+
+
 def to_result(session: Session, trip: Trip, duplicate: bool) -> TripIngestResult:
-    codes = select(TripDtc.dtc_code).where(TripDtc.trip_id == trip.id).order_by(TripDtc.dtc_code)
-    body = TripResponse.model_validate(trip)
-    body.dtc_codes = list(session.scalars(codes))
-    return TripIngestResult(trip=body, duplicate=duplicate)
+    return TripIngestResult(trip=to_responses(session, [trip])[0], duplicate=duplicate)
 
 
 # baza odrzuciłaby nieznany kod dopiero przy zapisie (błąd 500), więc sprawdzamy wcześniej
@@ -71,6 +77,27 @@ def save_trip(session: Session, device: Device, data: TripIngest) -> Trip:
     device.last_seen_at = datetime.now(UTC)
     session.commit()
     return trip
+
+
+@router.get("")
+def list_trips(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    vehicle_id: Annotated[int | None, Query(ge=1, le=1234567)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> TripList:
+    query = select(Trip)
+    if current_user.role == "driver":
+        own_vehicles = select(Vehicle.id).where(Vehicle.owner_id == current_user.id)
+        query = query.where(Trip.vehicle_id.in_(own_vehicles))
+    if vehicle_id is not None:
+        query = query.where(Trip.vehicle_id == vehicle_id)
+
+    total = session.scalar(select(func.count()).select_from(query.subquery()))
+    page = query.order_by(Trip.start_time.desc(), Trip.id.desc()).limit(limit).offset(offset)
+    items = to_responses(session, list(session.scalars(page)))
+    return TripList(total=total, limit=limit, offset=offset, items=items)
 
 
 @router.post("", status_code=201)
