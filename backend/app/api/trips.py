@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -98,6 +98,23 @@ def list_trips(
     page = query.order_by(Trip.start_time.desc(), Trip.id.desc()).limit(limit).offset(offset)
     items = to_responses(session, list(session.scalars(page)))
     return TripList(total=total, limit=limit, offset=offset, items=items)
+
+
+@router.get("/{trip_id}")
+def get_trip(
+    trip_id: Annotated[int, Path(le=1234567)],
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TripResponse:
+    trip = session.get(Trip, trip_id)
+    if trip is not None and current_user.role == "driver":
+        vehicle = session.get(Vehicle, trip.vehicle_id) if trip.vehicle_id else None
+        # cudza trasa wygląda dla kierowcy tak samo jak nieistniejąca
+        if vehicle is None or vehicle.owner_id != current_user.id:
+            trip = None
+    if trip is None:
+        raise HTTPException(404, f"Trip {trip_id} does not exist.")
+    return to_responses(session, [trip])[0]
 
 
 @router.post("", status_code=201)

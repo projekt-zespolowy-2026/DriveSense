@@ -301,3 +301,38 @@ def test_list_rejects_bad_params(client, params):
 def test_list_without_token_gives_401(client):
     assert client.get(URL).status_code == 401
     assert client.get(URL, headers={"X-Device-Token": "good"}).status_code == 401
+
+
+def get_one(client, trip_id, role="admin", user_id=1):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+    return client.get(f"{URL}/{trip_id}", headers=headers)
+
+
+@pytest.mark.parametrize(("role", "user_id"), [("admin", 1), ("mechanic", 1), ("driver", 7)])
+def test_get_trip_returns_it_with_dtc_codes(client, stored_trips, role, user_id):
+    response = get_one(client, 1, role, user_id)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == 1
+    assert response.json()["dtc_codes"] == ["P0115"]
+
+
+def test_get_trip_hides_foreign_trip_like_a_missing_one(client, stored_trips):
+    foreign = get_one(client, 1, "driver", 8)
+    missing = get_one(client, 999, "driver", 8)
+
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json()["detail"] == "Trip 1 does not exist."
+    assert missing.json()["detail"] == "Trip 999 does not exist."
+
+
+def test_get_trip_without_vehicle_is_hidden_from_driver(client, session, stored_trips):
+    session.execute(update(Trip).values(vehicle_id=None))
+    session.commit()
+
+    assert get_one(client, 1, "driver", 7).status_code == 404
+    assert get_one(client, 1, "mechanic").status_code == 200
+
+
+def test_get_trip_without_token_gives_401(client):
+    assert client.get(f"{URL}/1").status_code == 401
