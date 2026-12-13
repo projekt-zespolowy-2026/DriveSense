@@ -1,0 +1,220 @@
+# pytest backend/tests/test_trips_api.py -v
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, func, select, update
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.api import trips
+from app.core.security import create_access_token, hash_device_token
+from app.db.dtc_seed import load_dtc_catalog
+from app.db.session import get_session
+from app.main import app
+from app.models import Device, TelemetrySample, Trip, TripDtc, Vehicle
+
+URL = "/api/v1/trips"
+VIN = "WVGZZZ1TZ6W121203"
+FIXTURES = Path(__file__).parents[2] / "data" / "trips"
+
+
+@pytest.fixture
+def session():
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE TABLE vehicles (id INTEGER PRIMARY KEY, vin TEXT, make TEXT, model TEXT,"
+            " year INTEGER, owner_id INTEGER, status TEXT DEFAULT 'active')"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE devices (id INTEGER PRIMARY KEY, device_id TEXT UNIQUE,"
+            " vehicle_id INTEGER, token_hash BLOB UNIQUE, status TEXT DEFAULT 'active',"
+            " last_seen_at TIMESTAMP)"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE trips (id INTEGER PRIMARY KEY, device_id TEXT, vehicle_id INTEGER,"
+            " vin TEXT, start_time TIMESTAMP, end_time TIMESTAMP, source TEXT,"
+            " created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (device_id, start_time))"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE telemetry_samples (id INTEGER PRIMARY KEY, trip_id INTEGER, t INTEGER,"
+            " rpm NUMERIC, speed NUMERIC, coolant_temp NUMERIC, load NUMERIC, UNIQUE (trip_id, t))"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE trip_dtc (trip_id INTEGER, dtc_code TEXT,"
+            " PRIMARY KEY (trip_id, dtc_code))"
+        )
+        connection.exec_driver_sql(
+            "CREATE TABLE dtc_catalog (code TEXT PRIMARY KEY, description_pl TEXT, severity TEXT,"
+            " driver_advice TEXT, mechanic_advice TEXT)"
+        )
+    with Session(engine) as session:
+        session.add(Vehicle(id=1, vin=VIN, make="VW", model="Golf", year=2010))
+        session.add(Device(device_id="ESP32", vehicle_id=1, token_hash=hash_device_token("good")))
+        session.add(Device(device_id="FREE", token_hash=hash_device_token("free")))
+        session.add(
+            Device(
+                device_id="OLD", vehicle_id=1, token_hash=hash_device_token("old"), status="revoked"
+            )
+        )
+        session.add_all(load_dtc_catalog())
+        session.commit()
+        yield session
+    engine.dispose()
+
+
+@pytest.fixture
+def client(session):
+    app.dependency_overrides[get_session] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def count(session, model):
+    return session.scalar(select(func.count()).select_from(model))
+
+
+def send(client, headers=None, **changes):
+    body = {
+        "device_id": "ESP32",
+        "vin": VIN,
+        "start_time": "2026-11-01T11:00:00Z",
+        "end_time": "2026-11-01T11:00:01Z",
+        "dtc_codes": [],
+        "telemetry": [{"t": 0, "rpm": 0, "speed": 0, "coolant_temp": 42, "load": 0}],
+    } | changes
+    if headers is None:
+        headers = {"X-Device-Token": "good"}
+    return client.post(URL, headers=headers, json=body)
+
+
+@pytest.mark.parametrize("vin", [VIN, None], ids=["matching vin", "no vin"])
+def test_matching_device_saves_trip(client, vin):
+    response = send(client, vin=vin)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["duplicate"] is False
+    assert body["trip"]["vehicle_id"] == 1
+    assert body["trip"]["vin"] == vin
+    assert body["trip"]["source"] == "device"
+
+
+@pytest.mark.parametrize(
+    ("name", "codes"), [("trip_healthy.json", []), ("trip_fault_p0115.json", ["P0115"])]
+)
+def test_canonical_fixture_is_saved_whole(client, session, name, codes):
+    payload = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+    response = send(client, **payload)
+
+    assert response.status_code == 201
+    assert response.json()["trip"]["dtc_codes"] == codes
+    assert count(session, Trip) == 1
+    assert count(session, TelemetrySample) == len(payload["telemetry"]) == 300
+    assert list(session.scalars(select(TripDtc.dtc_code))) == codes
+
+
+def test_unknown_dtc_code_gives_422_and_saves_nothing(client, session):
+    response = send(client, dtc_codes=["P0115", "P9999"])
+
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == "dtc_codes[1]"
+    assert count(session, Trip) == 0
+
+
+def test_failed_write_leaves_no_partial_trip(client, session):
+    session.connection().exec_driver_sql("DROP TABLE trip_dtc")
+    session.commit()
+
+    with pytest.raises(OperationalError):
+        send(client, dtc_codes=["P0115"])
+    session.rollback()
+
+    assert count(session, Trip) == 0
+    assert count(session, TelemetrySample) == 0
+
+
+@pytest.mark.parametrize(
+    ("token", "changes"),
+    [
+        ("good", {"device_id": "FREE"}),
+        ("good", {"vin": "WVGZZZ1TZ6W999999"}),
+        ("free", {"device_id": "FREE", "vin": None}),
+        ("old", {"device_id": "OLD"}),
+    ],
+    ids=["other device_id", "other vin", "no vehicle", "revoked"],
+)
+def test_identity_mismatch_gives_403(client, token, changes):
+    response = send(client, {"X-Device-Token": token}, **changes)
+
+    assert response.status_code == 403
+    assert response.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"Authorization": f"Bearer {create_access_token(1, 'admin')}"}],
+    ids=["no token", "user bearer"],
+)
+def test_without_device_token_gives_401(client, headers):
+    assert send(client, headers).status_code == 401
+
+
+def test_invalid_payload_gives_422(client):
+    assert send(client, telemetry=[]).status_code == 422
+
+
+def test_second_upload_returns_stored_trip(client, session):
+    first = send(client, dtc_codes=["P0115"])
+
+    second = send(client, dtc_codes=[])
+
+    assert second.status_code == 200
+    assert second.json() == first.json() | {"duplicate": True}
+    assert count(session, Trip) == 1
+    assert count(session, TelemetrySample) == 1
+
+
+def test_parallel_upload_returns_stored_trip(client, session, monkeypatch):
+    first = send(client)
+    real_find_trip = trips.find_trip
+    results = iter([lambda *args: None, real_find_trip])
+    monkeypatch.setattr(trips, "find_trip", lambda *args: next(results)(*args))
+
+    second = send(client)
+
+    assert second.status_code == 200
+    assert second.json() == first.json() | {"duplicate": True}
+    assert count(session, Trip) == 1
+
+
+def last_seen(session):
+    return session.scalar(select(Device.last_seen_at).where(Device.device_id == "ESP32"))
+
+
+def test_new_and_duplicate_upload_update_last_seen(client, session):
+    assert send(client).status_code == 201
+    assert last_seen(session) is not None
+
+    session.execute(update(Device).values(last_seen_at=None))
+    session.commit()
+
+    assert send(client).status_code == 200
+    assert last_seen(session) is not None
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"vin": "WVGZZZ1TZ6W999999"}, {"dtc_codes": ["P9999"]}, {"telemetry": []}],
+    ids=["403", "422 unknown dtc", "422 payload"],
+)
+def test_rejected_upload_leaves_last_seen_empty(client, session, changes):
+    assert send(client, **changes).status_code in (403, 422)
+    assert last_seen(session) is None
