@@ -159,6 +159,17 @@ def get_trip_telemetry(
     )
 
 
+# uproszczenie: raportów jeszcze nie ma, więc zawsze wyjdzie  404
+@router.get("/{trip_id}/health")
+def get_trip_health(
+    trip_id: TripId,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> None:
+    find_visible_trip(session, trip_id, current_user)
+    raise HTTPException(404, f"Trip {trip_id} has no health report yet.")
+
+
 @router.post("", status_code=201)
 def ingest_trip(
     data: TripIngest,

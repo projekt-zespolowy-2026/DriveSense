@@ -399,3 +399,25 @@ def test_telemetry_of_foreign_or_missing_trip_gives_404(
 
 def test_telemetry_without_token_gives_401(client):
     assert client.get(f"{URL}/1/telemetry").status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("trip_id", "role", "user_id", "detail"),
+    [
+        (1, "driver", 7, "Trip 1 has no health report yet."),
+        (1, "mechanic", 1, "Trip 1 has no health report yet."),
+        (1, "driver", 8, "Trip 1 does not exist."),
+        (999, "admin", 1, "Trip 999 does not exist."),
+    ],
+)
+def test_health_gives_404(client, ten_samples, trip_id, role, user_id, detail):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+
+    response = client.get(f"{URL}/{trip_id}/health", headers=headers)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == detail
+
+
+def test_health_without_token_gives_401(client):
+    assert client.get(f"{URL}/1/health").status_code == 401
