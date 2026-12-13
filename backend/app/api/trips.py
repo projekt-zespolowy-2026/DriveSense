@@ -1,19 +1,21 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_device_by_token
+from app.api.deps import CurrentUser, get_current_user, get_device_by_token
 from app.db.session import get_session
 from app.models import Device, DtcCatalog, TelemetrySample, Trip, TripDtc, Vehicle
-from app.schemas.trip import TripIngestResult, TripResponse
+from app.schemas.trip import TelemetryResponse, TripIngestResult, TripList, TripResponse
 from app.schemas.trip_ingest import TripIngest
 
 router = APIRouter(prefix="/trips", tags=["trips"])
+
+TripId = Annotated[int, Path(le=1234567)]
 
 
 def check_device_identity(session: Session, device: Device, trip: TripIngest) -> None:
@@ -30,11 +32,17 @@ def find_trip(session: Session, device_id: str, start_time: datetime) -> Trip | 
     return session.scalar(query)
 
 
+# trasy z bazy zamienia na odpowiedzi API; kody DTC pobiera dla wszystkich jednym zapytaniem
+def to_responses(session: Session, trips: list[Trip]) -> list[TripResponse]:
+    items = {trip.id: TripResponse.model_validate(trip) for trip in trips}
+    codes = select(TripDtc).where(TripDtc.trip_id.in_(items)).order_by(TripDtc.dtc_code)
+    for row in session.scalars(codes):
+        items[row.trip_id].dtc_codes.append(row.dtc_code)
+    return list(items.values())
+
+
 def to_result(session: Session, trip: Trip, duplicate: bool) -> TripIngestResult:
-    codes = select(TripDtc.dtc_code).where(TripDtc.trip_id == trip.id).order_by(TripDtc.dtc_code)
-    body = TripResponse.model_validate(trip)
-    body.dtc_codes = list(session.scalars(codes))
-    return TripIngestResult(trip=body, duplicate=duplicate)
+    return TripIngestResult(trip=to_responses(session, [trip])[0], duplicate=duplicate)
 
 
 # baza odrzuciłaby nieznany kod dopiero przy zapisie (błąd 500), więc sprawdzamy wcześniej
@@ -71,6 +79,95 @@ def save_trip(session: Session, device: Device, data: TripIngest) -> Trip:
     device.last_seen_at = datetime.now(UTC)
     session.commit()
     return trip
+
+
+@router.get("")
+def list_trips(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    vehicle_id: Annotated[int | None, Query(ge=1, le=1234567)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> TripList:
+    query = select(Trip)
+    if current_user.role == "driver":
+        own_vehicles = select(Vehicle.id).where(Vehicle.owner_id == current_user.id)
+        query = query.where(Trip.vehicle_id.in_(own_vehicles))
+    if vehicle_id is not None:
+        query = query.where(Trip.vehicle_id == vehicle_id)
+
+    total = session.scalar(select(func.count()).select_from(query.subquery()))
+    page = query.order_by(Trip.start_time.desc(), Trip.id.desc()).limit(limit).offset(offset)
+    items = to_responses(session, list(session.scalars(page)))
+    return TripList(total=total, limit=limit, offset=offset, items=items)
+
+
+def find_visible_trip(session: Session, trip_id: int, current_user: CurrentUser) -> Trip:
+    trip = session.get(Trip, trip_id)
+    if trip is not None and current_user.role == "driver":
+        vehicle = session.get(Vehicle, trip.vehicle_id) if trip.vehicle_id else None
+        # cudza trasa wygląda dla kierowcy tak samo jak nieistniejąca
+        if vehicle is None or vehicle.owner_id != current_user.id:
+            trip = None
+    if trip is None:
+        raise HTTPException(404, f"Trip {trip_id} does not exist.")
+    return trip
+
+
+@router.get("/{trip_id}")
+def get_trip(
+    trip_id: TripId,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TripResponse:
+    trip = find_visible_trip(session, trip_id, current_user)
+    return to_responses(session, [trip])[0]
+
+
+@router.get("/{trip_id}/telemetry")
+def get_trip_telemetry(
+    trip_id: TripId,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    downsample: Annotated[int | None, Query(ge=1)] = None,
+    max_points: Annotated[int | None, Query(ge=1)] = None,
+) -> TelemetryResponse:
+    if downsample is not None and max_points is not None:
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("query", "max_points"),
+                    "type": "conflicting_parameters",
+                    "msg": "Use either downsample or max_points, not both.",
+                }
+            ]
+        )
+    find_visible_trip(session, trip_id, current_user)
+
+    query = select(TelemetrySample).where(TelemetrySample.trip_id == trip_id)
+    total = session.scalar(select(func.count()).select_from(query.subquery()))
+    step = downsample or 1
+    if max_points is not None:
+        step = -(-total // max_points)  # total / max_points zaokrąglone w górę
+    # krok trzymamy od 1 do total; bierzemy próbki, których t dzieli się przez krok
+    step = max(1, min(step, total))
+    samples = session.scalars(
+        query.where(TelemetrySample.t % step == 0).order_by(TelemetrySample.t)
+    )
+    return TelemetryResponse.model_validate(
+        {"trip_id": trip_id, "total": total, "items": list(samples)}, from_attributes=True
+    )
+
+
+# uproszczenie: raportów jeszcze nie ma, więc zawsze wyjdzie  404
+@router.get("/{trip_id}/health")
+def get_trip_health(
+    trip_id: TripId,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> None:
+    find_visible_trip(session, trip_id, current_user)
+    raise HTTPException(404, f"Trip {trip_id} has no health report yet.")
 
 
 @router.post("", status_code=201)

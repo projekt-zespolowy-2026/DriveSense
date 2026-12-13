@@ -218,3 +218,206 @@ def test_new_and_duplicate_upload_update_last_seen(client, session):
 def test_rejected_upload_leaves_last_seen_empty(client, session, changes):
     assert send(client, **changes).status_code in (403, 422)
     assert last_seen(session) is None
+
+
+def get_list(client, role="admin", user_id=1, **params):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+    return client.get(URL, headers=headers, params=params)
+
+
+@pytest.fixture
+def stored_trips(client, session):
+    session.execute(update(Vehicle).values(owner_id=7))
+    session.add(
+        Vehicle(id=2, vin="WVGZZZ1TZ6W000002", make="VW", model="Polo", year=2012, owner_id=8)
+    )
+    session.add(Device(device_id="ESP2", vehicle_id=2, token_hash=hash_device_token("two")))
+    session.commit()
+    send(client, dtc_codes=["P0115"])
+    send(
+        client,
+        start_time="2026-11-03T11:00:00Z",
+        end_time="2026-11-03T11:00:01Z",
+    )
+    send(
+        client,
+        {"X-Device-Token": "two"},
+        device_id="ESP2",
+        vin=None,
+        start_time="2026-11-02T11:00:00Z",
+        end_time="2026-11-02T11:00:01Z",
+    )
+
+
+def days(response):
+    return [item["start_time"][8:10] for item in response.json()["items"]]
+
+
+@pytest.mark.parametrize(
+    ("role", "user_id", "expected"),
+    [
+        ("admin", 1, ["03", "02", "01"]),
+        ("mechanic", 1, ["03", "02", "01"]),
+        ("driver", 7, ["03", "01"]),
+        ("driver", 8, ["02"]),
+        ("driver", 9, []),
+    ],
+)
+def test_list_is_newest_first_and_scoped_by_role(client, stored_trips, role, user_id, expected):
+    response = get_list(client, role, user_id)
+
+    assert response.status_code == 200
+    assert days(response) == expected
+    assert response.json()["total"] == len(expected)
+
+
+def test_list_returns_dtc_codes_of_each_trip(client, stored_trips):
+    items = get_list(client).json()["items"]
+
+    assert [item["dtc_codes"] for item in items] == [[], [], ["P0115"]]
+
+
+def test_list_is_paginated(client, stored_trips):
+    response = get_list(client, limit=1, offset=1)
+
+    assert days(response) == ["02"]
+    assert response.json()["total"] == 3
+
+
+@pytest.mark.parametrize(
+    ("role", "user_id", "vehicle_id", "expected"),
+    [("admin", 1, 2, ["02"]), ("driver", 7, 1, ["03", "01"]), ("driver", 7, 2, [])],
+    ids=["admin", "driver own", "driver foreign"],
+)
+def test_list_filters_by_vehicle(client, stored_trips, role, user_id, vehicle_id, expected):
+    assert days(get_list(client, role, user_id, vehicle_id=vehicle_id)) == expected
+
+
+@pytest.mark.parametrize("params", [{"limit": 201}, {"offset": -1}, {"vehicle_id": 0}])
+def test_list_rejects_bad_params(client, params):
+    assert get_list(client, **params).status_code == 422
+
+
+def test_list_without_token_gives_401(client):
+    assert client.get(URL).status_code == 401
+    assert client.get(URL, headers={"X-Device-Token": "good"}).status_code == 401
+
+
+def get_one(client, trip_id, role="admin", user_id=1):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+    return client.get(f"{URL}/{trip_id}", headers=headers)
+
+
+@pytest.mark.parametrize(("role", "user_id"), [("admin", 1), ("mechanic", 1), ("driver", 7)])
+def test_get_trip_returns_it_with_dtc_codes(client, stored_trips, role, user_id):
+    response = get_one(client, 1, role, user_id)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == 1
+    assert response.json()["dtc_codes"] == ["P0115"]
+
+
+def test_get_trip_hides_foreign_trip_like_a_missing_one(client, stored_trips):
+    foreign = get_one(client, 1, "driver", 8)
+    missing = get_one(client, 999, "driver", 8)
+
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json()["detail"] == "Trip 1 does not exist."
+    assert missing.json()["detail"] == "Trip 999 does not exist."
+
+
+def test_get_trip_without_vehicle_is_hidden_from_driver(client, session, stored_trips):
+    session.execute(update(Trip).values(vehicle_id=None))
+    session.commit()
+
+    assert get_one(client, 1, "driver", 7).status_code == 404
+    assert get_one(client, 1, "mechanic").status_code == 200
+
+
+def test_get_trip_without_token_gives_401(client):
+    assert client.get(f"{URL}/1").status_code == 401
+
+
+def get_telemetry(client, trip_id=1, role="admin", user_id=1, **params):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+    return client.get(f"{URL}/{trip_id}/telemetry", headers=headers, params=params)
+
+
+@pytest.fixture
+def ten_samples(client, session):
+    session.execute(update(Vehicle).values(owner_id=7))
+    session.commit()
+    send(
+        client,
+        telemetry=[
+            {"t": t, "rpm": 800 + t, "speed": t, "coolant_temp": 42, "load": 10} for t in range(10)
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("params", "times"),
+    [
+        ({}, list(range(10))),
+        ({"downsample": 3}, [0, 3, 6, 9]),
+        ({"downsample": 10**30}, [0]),
+        ({"max_points": 4}, [0, 3, 6, 9]),
+        ({"max_points": 3}, [0, 4, 8]),
+        ({"max_points": 1}, [0]),
+        ({"max_points": 100}, list(range(10))),
+    ],
+)
+def test_telemetry_is_downsampled(client, ten_samples, params, times):
+    response = get_telemetry(client, **params)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 10
+    assert [item["t"] for item in response.json()["items"]] == times
+
+
+def test_telemetry_returns_all_fields_to_the_owner(client, ten_samples):
+    body = get_telemetry(client, role="driver", user_id=7).json()
+
+    assert body["trip_id"] == 1
+    assert body["items"][1] == {"t": 1, "rpm": 801, "speed": 1, "coolant_temp": 42, "load": 10}
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"downsample": 0}, {"max_points": 0}, {"downsample": 2, "max_points": 2}],
+)
+def test_telemetry_rejects_bad_params(client, ten_samples, params):
+    assert get_telemetry(client, **params).status_code == 422
+
+
+@pytest.mark.parametrize(("trip_id", "role", "user_id"), [(1, "driver", 8), (999, "admin", 1)])
+def test_telemetry_of_foreign_or_missing_trip_gives_404(
+    client, ten_samples, trip_id, role, user_id
+):
+    assert get_telemetry(client, trip_id, role, user_id).status_code == 404
+
+
+def test_telemetry_without_token_gives_401(client):
+    assert client.get(f"{URL}/1/telemetry").status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("trip_id", "role", "user_id", "detail"),
+    [
+        (1, "driver", 7, "Trip 1 has no health report yet."),
+        (1, "mechanic", 1, "Trip 1 has no health report yet."),
+        (1, "driver", 8, "Trip 1 does not exist."),
+        (999, "admin", 1, "Trip 999 does not exist."),
+    ],
+)
+def test_health_gives_404(client, ten_samples, trip_id, role, user_id, detail):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+
+    response = client.get(f"{URL}/{trip_id}/health", headers=headers)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == detail
+
+
+def test_health_without_token_gives_401(client):
+    assert client.get(f"{URL}/1/health").status_code == 401
