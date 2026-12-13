@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schemas.trip_ingest import TelemetrySample
+
 TripSource = Literal["device", "import_json", "import_csv"]
 
 
@@ -25,6 +27,12 @@ class TripList(BaseModel):
     limit: int
     offset: int
     items: list[TripResponse]
+
+
+class TelemetryResponse(BaseModel):
+    trip_id: int
+    total: int
+    items: list[TelemetrySample]
 
 
 class TripIngestResult(BaseModel):

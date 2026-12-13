@@ -336,3 +336,66 @@ def test_get_trip_without_vehicle_is_hidden_from_driver(client, session, stored_
 
 def test_get_trip_without_token_gives_401(client):
     assert client.get(f"{URL}/1").status_code == 401
+
+
+def get_telemetry(client, trip_id=1, role="admin", user_id=1, **params):
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, role)}"}
+    return client.get(f"{URL}/{trip_id}/telemetry", headers=headers, params=params)
+
+
+@pytest.fixture
+def ten_samples(client, session):
+    session.execute(update(Vehicle).values(owner_id=7))
+    session.commit()
+    send(
+        client,
+        telemetry=[
+            {"t": t, "rpm": 800 + t, "speed": t, "coolant_temp": 42, "load": 10} for t in range(10)
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("params", "times"),
+    [
+        ({}, list(range(10))),
+        ({"downsample": 3}, [0, 3, 6, 9]),
+        ({"downsample": 10**30}, [0]),
+        ({"max_points": 4}, [0, 3, 6, 9]),
+        ({"max_points": 3}, [0, 4, 8]),
+        ({"max_points": 1}, [0]),
+        ({"max_points": 100}, list(range(10))),
+    ],
+)
+def test_telemetry_is_downsampled(client, ten_samples, params, times):
+    response = get_telemetry(client, **params)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 10
+    assert [item["t"] for item in response.json()["items"]] == times
+
+
+def test_telemetry_returns_all_fields_to_the_owner(client, ten_samples):
+    body = get_telemetry(client, role="driver", user_id=7).json()
+
+    assert body["trip_id"] == 1
+    assert body["items"][1] == {"t": 1, "rpm": 801, "speed": 1, "coolant_temp": 42, "load": 10}
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"downsample": 0}, {"max_points": 0}, {"downsample": 2, "max_points": 2}],
+)
+def test_telemetry_rejects_bad_params(client, ten_samples, params):
+    assert get_telemetry(client, **params).status_code == 422
+
+
+@pytest.mark.parametrize(("trip_id", "role", "user_id"), [(1, "driver", 8), (999, "admin", 1)])
+def test_telemetry_of_foreign_or_missing_trip_gives_404(
+    client, ten_samples, trip_id, role, user_id
+):
+    assert get_telemetry(client, trip_id, role, user_id).status_code == 404
+
+
+def test_telemetry_without_token_gives_401(client):
+    assert client.get(f"{URL}/1/telemetry").status_code == 401
