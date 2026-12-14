@@ -20,6 +20,10 @@ npm ci
 
 Use `npm install` instead of `npm ci` when intentionally updating dependencies.
 
+`frontend/.npmrc` sets `legacy-peer-deps=true` because `openapi-typescript` 7
+declares a peer dependency on TypeScript `^5.x` while this project uses
+TypeScript 6. Remove this workaround once the tool supports TypeScript 6.
+
 ## Development
 
 ```bash
