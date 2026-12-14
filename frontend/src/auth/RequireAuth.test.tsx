@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { MemoryRouter, Route, Routes } from "react-router"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router"
 import { describe, expect, it, vi } from "vitest"
 
 import { testUser } from "../test/mocks/handlers"
@@ -8,8 +8,19 @@ import { renderWithProviders } from "../test/render"
 import { AuthContext, type AuthContextValue } from "./auth-context"
 import { RequireAuth } from "./RequireAuth"
 
+function LoginStub() {
+  const location = useLocation()
+  return (
+    <div>
+      <p>Strona logowania</p>
+      <output data-testid="login-search">{location.search}</output>
+    </div>
+  )
+}
+
 function renderGuard(
   overrides: Partial<AuthContextValue> & Pick<AuthContextValue, "status">,
+  initialEntry = "/driver",
 ) {
   const retry = vi.fn(async () => {})
   const login = vi.fn(async () => ({
@@ -28,9 +39,9 @@ function renderGuard(
   return {
     ...renderWithProviders(
       <AuthContext.Provider value={value}>
-        <MemoryRouter initialEntries={["/driver"]}>
+        <MemoryRouter initialEntries={[initialEntry]}>
           <Routes>
-            <Route path="/login" element={<p>Strona logowania</p>} />
+            <Route path="/login" element={<LoginStub />} />
             <Route
               path="/driver"
               element={
@@ -58,13 +69,32 @@ describe("RequireAuth", () => {
     expect(screen.queryByText("Strona logowania")).not.toBeInTheDocument()
   })
 
-  it("redirects anonymous users to /login", async () => {
-    renderGuard({ status: "anonymous", reason: "expired" })
+  it("redirects anonymous users to /login with the current location as returnTo", async () => {
+    renderGuard({ status: "anonymous" }, "/driver?tab=trips#details")
 
     expect(await screen.findByText("Strona logowania")).toBeInTheDocument()
     expect(
       screen.queryByRole("heading", { name: "Chroniona treść" }),
     ).not.toBeInTheDocument()
+    expect(screen.getByTestId("login-search")).toHaveTextContent(
+      "?returnTo=%2Fdriver%3Ftab%3Dtrips%23details",
+    )
+  })
+
+  it("keeps returnTo when the session expired", async () => {
+    renderGuard({ status: "anonymous", reason: "expired" })
+
+    expect(await screen.findByText("Strona logowania")).toBeInTheDocument()
+    expect(screen.getByTestId("login-search")).toHaveTextContent(
+      "?returnTo=%2Fdriver",
+    )
+  })
+
+  it("does not add returnTo after explicit logout", async () => {
+    renderGuard({ status: "anonymous", reason: "logout" })
+
+    expect(await screen.findByText("Strona logowania")).toBeInTheDocument()
+    expect(screen.getByTestId("login-search")).toHaveTextContent("")
   })
 
   it("renders protected children for authenticated users", () => {

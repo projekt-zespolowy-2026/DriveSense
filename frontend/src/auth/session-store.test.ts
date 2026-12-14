@@ -75,7 +75,7 @@ describe("auth session store", () => {
     )
   })
 
-  it("becomes anonymous silently when refresh returns 401", async () => {
+  it("becomes anonymous without an expiry reason when a fresh refresh returns 401", async () => {
     const store = createAuthSessionStore()
 
     await expect(store.bootstrap()).resolves.toBeUndefined()
@@ -83,7 +83,6 @@ describe("auth session store", () => {
     expect(store.getState()).toEqual({
       status: "anonymous",
       user: null,
-      reason: "expired",
     })
     expect(getAccessToken()).toBeNull()
   })

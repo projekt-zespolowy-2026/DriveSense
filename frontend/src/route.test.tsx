@@ -1,17 +1,33 @@
-import { act, screen } from "@testing-library/react"
+import { act, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
 import { describe, expect, it } from "vitest"
 
+import { getUser } from "./api/generated"
+import type { User } from "./api/generated/model"
+import { createAuthSessionStore } from "./auth/session-store"
+import { routes } from "./route"
 import {
   TEST_API_BASE_URL,
+  problemResponse,
   testAccessTokenResponse,
+  testAdminUser,
+  testMechanicUser,
+  testUser,
+  unauthorizedResponse,
 } from "./test/mocks/handlers"
 import { server } from "./test/mocks/server"
 import { renderWithRouter } from "./test/render"
-import { routes } from "./route"
 
 const apiUrl = (path: string) => `${TEST_API_BASE_URL}${path}`
+
+const roleRoutes: ReadonlyArray<
+  readonly [string, string, string, User]
+> = [
+  ["driver", "/driver", "Kierowca", testUser],
+  ["mechanic", "/mechanic", "Mechanik", testMechanicUser],
+  ["admin", "/admin", "Administrator", testAdminUser],
+]
 
 type Deferred<T> = {
   promise: Promise<T>
@@ -26,14 +42,35 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve }
 }
 
-describe("protected routes", () => {
+function mockAuthenticatedAs(user: User) {
+  server.use(
+    http.post(apiUrl("/auth/refresh"), () =>
+      HttpResponse.json(testAccessTokenResponse),
+    ),
+    http.get(apiUrl("/users/me"), () => HttpResponse.json(user)),
+  )
+}
+
+async function submitLogin(
+  user: ReturnType<typeof userEvent.setup>,
+  email = "jan.kowalski@example.com",
+  password = "secret-pass",
+) {
+  await screen.findByRole("heading", { name: "Logowanie" })
+  await user.type(screen.getByLabelText("E-mail"), email)
+  await user.type(screen.getByLabelText("Hasło"), password)
+  await user.click(screen.getByRole("button", { name: "Zaloguj się" }))
+}
+
+describe("protected routes and role routing", () => {
   it.each([
-    ["/driver", "Kierowca"],
-    ["/mechanic", "Mechanik"],
-    ["/admin", "Administrator"],
+    ["/driver", "/driver", "Kierowca"],
+    ["/driver?tab=trips&page=2", "/driver?tab=trips&page=2", "Kierowca"],
+    ["/mechanic?tab=service", "/mechanic?tab=service", "Mechanik"],
+    ["/admin?section=users#list", "/admin?section=users#list", "Administrator"],
   ])(
-    "redirects anonymous users from %s to /login",
-    async (path, heading) => {
+    "redirects anonymous users from %s to /login with returnTo",
+    async (path, expectedReturnTo, heading) => {
       const { router } = renderWithRouter(routes, {
         initialEntries: [path],
         withAuth: true,
@@ -45,36 +82,155 @@ describe("protected routes", () => {
       expect(router.state.location.pathname).toBe("/login")
       expect(router.state.historyAction).toBe("REPLACE")
       expect(
+        new URLSearchParams(router.state.location.search).get("returnTo"),
+      ).toBe(expectedReturnTo)
+      expect(
         screen.queryByRole("heading", { name: heading }),
       ).not.toBeInTheDocument()
     },
   )
 
-  it.each([
-    ["/driver", "Kierowca"],
-    ["/mechanic", "Mechanik"],
-    ["/admin", "Administrator"],
-  ])("allows authenticated users on %s", async (path, heading) => {
-    server.use(
-      http.post(apiUrl("/auth/refresh"), () =>
-        HttpResponse.json(testAccessTokenResponse),
-      ),
-    )
+  it.each(roleRoutes)(
+    "allows authenticated %s users on their own route %s",
+    async (_role, path, heading, user) => {
+      mockAuthenticatedAs(user)
+      const { router } = renderWithRouter(routes, {
+        initialEntries: [path],
+        withAuth: true,
+      })
+
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(path)
+      expect(
+        screen.queryByRole("heading", { name: "Logowanie" }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  const wrongRoleCases: ReadonlyArray<
+    readonly [string, User, string, string, string, string]
+  > = [
+    ["driver -> mechanic", testUser, "/mechanic?tab=service", "/driver", "Kierowca", "Mechanik"],
+    ["driver -> admin", testUser, "/admin?section=users", "/driver", "Kierowca", "Administrator"],
+    ["mechanic -> driver", testMechanicUser, "/driver?tab=trips", "/mechanic", "Mechanik", "Kierowca"],
+    ["mechanic -> admin", testMechanicUser, "/admin?section=users", "/mechanic", "Mechanik", "Administrator"],
+    ["admin -> driver", testAdminUser, "/driver?tab=trips", "/admin", "Administrator", "Kierowca"],
+    ["admin -> mechanic", testAdminUser, "/mechanic?tab=service", "/admin", "Administrator", "Mechanik"],
+  ]
+
+  it.each(wrongRoleCases)(
+    "redirects wrong-role access (%s) to the user's own role home without protected content",
+    async (
+      _label,
+      user,
+      initialPath,
+      expectedPath,
+      expectedHeading,
+      blockedHeading,
+    ) => {
+      mockAuthenticatedAs(user)
+      const { router } = renderWithRouter(routes, {
+        initialEntries: [initialPath],
+        withAuth: true,
+      })
+
+      expect(
+        await screen.findByRole("heading", { name: expectedHeading }),
+      ).toBeInTheDocument()
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(expectedPath)
+      })
+      expect(router.state.location.search).toBe("")
+      expect(router.state.historyAction).toBe("REPLACE")
+      expect(
+        screen.queryByRole("heading", { name: blockedHeading }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(roleRoutes)(
+    "redirects authenticated %s users from / to their role home with replace",
+    async (_role, homePath, heading, user) => {
+      mockAuthenticatedAs(user)
+      const { router } = renderWithRouter(routes, {
+        initialEntries: ["/"],
+        withAuth: true,
+      })
+
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeInTheDocument()
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(homePath)
+      })
+      expect(router.state.historyAction).toBe("REPLACE")
+      expect(
+        screen.queryByRole("heading", { name: "Logowanie" }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  it("redirects anonymous users from / to /login without a returnTo loop", async () => {
     const { router } = renderWithRouter(routes, {
-      initialEntries: [path],
+      initialEntries: ["/"],
       withAuth: true,
     })
 
     expect(
-      await screen.findByRole("heading", { name: heading }),
+      await screen.findByRole("heading", { name: "Logowanie" }),
     ).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(path)
+    expect(router.state.location.pathname).toBe("/login")
+    expect(router.state.location.search).toBe("")
+    expect(router.state.historyAction).toBe("REPLACE")
     expect(
-      screen.queryByRole("heading", { name: "Logowanie" }),
+      screen.queryByRole("heading", { name: "Kierowca" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Mechanik" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Administrator" }),
     ).not.toBeInTheDocument()
   })
 
-  it("shows a checking loader while bootstrapping and no protected content", async () => {
+  it("shows a checking loader on / without protected content and then redirects", async () => {
+    let refreshCalls = 0
+    const gate = deferred<Response>()
+    server.use(
+      http.post(apiUrl("/auth/refresh"), () => {
+        refreshCalls += 1
+        return gate.promise
+      }),
+      http.get(apiUrl("/users/me"), () => HttpResponse.json(testAdminUser)),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/"],
+      withAuth: true,
+    })
+
+    expect(screen.getByRole("status")).toHaveTextContent("Sprawdzanie sesji…")
+    expect(
+      screen.queryByRole("heading", { name: "Administrator" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Logowanie" }),
+    ).not.toBeInTheDocument()
+
+    await act(async () => {
+      gate.resolve(HttpResponse.json(testAccessTokenResponse))
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Administrator" }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/admin")
+    expect(router.state.historyAction).toBe("REPLACE")
+    expect(refreshCalls).toBe(1)
+  })
+
+  it("shows a checking loader while bootstrapping a protected route and no protected content", async () => {
     let refreshCalls = 0
     const gate = deferred<Response>()
     server.use(
@@ -95,6 +251,9 @@ describe("protected routes", () => {
     expect(
       screen.queryByRole("heading", { name: "Logowanie" }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("navigation", { name: "Nawigacja główna" }),
+    ).not.toBeInTheDocument()
 
     await act(async () => {
       gate.resolve(HttpResponse.json(testAccessTokenResponse))
@@ -106,24 +265,14 @@ describe("protected routes", () => {
     expect(refreshCalls).toBe(1)
   })
 
-  it("shows a retryable error screen and recovers on retry", async () => {
+  it("shows a retryable error screen on a protected route and recovers on retry", async () => {
     const user = userEvent.setup()
     let refreshCalls = 0
     server.use(
       http.post(apiUrl("/auth/refresh"), () => {
         refreshCalls += 1
         if (refreshCalls === 1) {
-          return HttpResponse.json(
-            {
-              type: "urn:drivesense:problem:internal",
-              title: "Internal Server Error",
-              status: 500,
-            },
-            {
-              status: 500,
-              headers: { "Content-Type": "application/problem+json" },
-            },
-          )
+          return problemResponse(500)
         }
         return HttpResponse.json(testAccessTokenResponse)
       }),
@@ -155,6 +304,43 @@ describe("protected routes", () => {
     expect(router.state.location.pathname).toBe("/driver")
   })
 
+  it("shows a retryable error screen on / and recovers to the role home", async () => {
+    const user = userEvent.setup()
+    let refreshCalls = 0
+    server.use(
+      http.post(apiUrl("/auth/refresh"), () => {
+        refreshCalls += 1
+        if (refreshCalls === 1) {
+          return problemResponse(500)
+        }
+        return HttpResponse.json(testAccessTokenResponse)
+      }),
+      http.get(apiUrl("/users/me"), () => HttpResponse.json(testMechanicUser)),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/"],
+      withAuth: true,
+    })
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nie udało się sprawdzić sesji",
+    )
+    expect(
+      screen.queryByRole("heading", { name: "Logowanie" }),
+    ).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/")
+
+    await user.click(
+      screen.getByRole("button", { name: "Spróbuj ponownie" }),
+    )
+
+    expect(
+      await screen.findByRole("heading", { name: "Mechanik" }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/mechanic")
+    expect(refreshCalls).toBe(2)
+  })
+
   it("performs only one refresh bootstrap under React StrictMode", async () => {
     let refreshCalls = 0
     server.use(
@@ -174,5 +360,347 @@ describe("protected routes", () => {
     ).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(refreshCalls).toBe(1)
+  })
+})
+
+describe("login route redirects and safe returnTo", () => {
+  it.each(roleRoutes)(
+    "redirects an already authenticated %s user away from /login without rendering the form",
+    async (_role, homePath, heading, user) => {
+      mockAuthenticatedAs(user)
+      const { router } = renderWithRouter(routes, {
+        initialEntries: ["/login"],
+        withAuth: true,
+      })
+
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(homePath)
+      expect(router.state.historyAction).toBe("REPLACE")
+      expect(
+        screen.queryByRole("heading", { name: "Logowanie" }),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByLabelText("E-mail")).not.toBeInTheDocument()
+    },
+  )
+
+  it("honors a safe returnTo for already authenticated visitors to /login", async () => {
+    mockAuthenticatedAs(testUser)
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/login?returnTo=%2Fdriver%3Ftab%3Dtrips"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Kierowca" }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/driver")
+    })
+    expect(router.state.location.search).toBe("?tab=trips")
+    expect(router.state.historyAction).toBe("REPLACE")
+    expect(screen.queryByLabelText("E-mail")).not.toBeInTheDocument()
+  })
+
+  it("resolves a wrong-role returnTo for authenticated visitors through RequireRole", async () => {
+    mockAuthenticatedAs(testUser)
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/login?returnTo=%2Fmechanic%3Ftab%3Dservice"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Kierowca" }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/driver")
+    })
+    expect(router.state.location.search).toBe("")
+    expect(
+      screen.queryByRole("heading", { name: "Mechanik" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("falls back to the role home for already authenticated visitors with an unsafe returnTo", async () => {
+    mockAuthenticatedAs(testUser)
+    const { router } = renderWithRouter(routes, {
+      initialEntries: [
+        `/login?returnTo=${encodeURIComponent("https://evil.example")}`,
+      ],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Kierowca" }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/driver")
+    })
+    expect(router.state.location.search).toBe("")
+  })
+
+  it("returns to a safe returnTo after login with replace and preserves path and search", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(apiUrl("/auth/login"), () =>
+        HttpResponse.json(testAccessTokenResponse),
+      ),
+      http.get(apiUrl("/users/me"), () => HttpResponse.json(testUser)),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/driver?tab=trips&page=2"],
+      withAuth: true,
+    })
+
+    await screen.findByRole("heading", { name: "Logowanie" })
+    expect(router.state.location.pathname).toBe("/login")
+    expect(
+      new URLSearchParams(router.state.location.search).get("returnTo"),
+    ).toBe("/driver?tab=trips&page=2")
+
+    await submitLogin(user)
+
+    expect(
+      await screen.findByRole("heading", { name: "Kierowca" }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/driver")
+    })
+    expect(router.state.location.search).toBe("?tab=trips&page=2")
+    expect(router.state.historyAction).toBe("REPLACE")
+    expect(
+      screen.queryByRole("heading", { name: "Logowanie" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("reads returnTo from a reloaded /login URL and returns to the target", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(apiUrl("/auth/login"), () =>
+        HttpResponse.json(testAccessTokenResponse),
+      ),
+      http.get(apiUrl("/users/me"), () => HttpResponse.json(testMechanicUser)),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/login?returnTo=%2Fmechanic%3Ftab%3Dservice"],
+      withAuth: true,
+    })
+
+    await screen.findByRole("heading", { name: "Logowanie" })
+    expect(
+      new URLSearchParams(router.state.location.search).get("returnTo"),
+    ).toBe("/mechanic?tab=service")
+
+    await submitLogin(user, "anna.nowak@example.com")
+
+    expect(
+      await screen.findByRole("heading", { name: "Mechanik" }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/mechanic")
+    })
+    expect(router.state.location.search).toBe("?tab=service")
+    expect(router.state.historyAction).toBe("REPLACE")
+  })
+
+  it("allows a wrong-role returnTo after login and lets RequireRole resolve it to the role home", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(apiUrl("/auth/login"), () =>
+        HttpResponse.json(testAccessTokenResponse),
+      ),
+      http.get(apiUrl("/users/me"), () => HttpResponse.json(testUser)),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/login?returnTo=%2Fmechanic%3Ftab%3Dservice"],
+      withAuth: true,
+    })
+
+    await submitLogin(user)
+
+    expect(
+      await screen.findByRole("heading", { name: "Kierowca" }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/driver")
+    })
+    expect(router.state.location.search).toBe("")
+    expect(router.state.historyAction).toBe("REPLACE")
+    expect(
+      screen.queryByRole("heading", { name: "Mechanik" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it.each([
+    "https://evil.example",
+    "http://evil.example/driver",
+    "//evil.example",
+    "///evil.example",
+    "/\\evil.example",
+    "/%5Cevil.example",
+    "/%2F%2Fevil.example",
+    "/%252F%252Fevil.example",
+    "/%2e%2e//evil.example",
+    "javascript:alert(1)",
+    "driver",
+    "/login",
+    "/login?returnTo=%2Fadmin",
+    "/login/",
+    "/%6Cogin",
+  ])(
+    "rejects unsafe returnTo %s after login and falls back to the role home",
+    async (unsafeReturnTo) => {
+      const user = userEvent.setup()
+      server.use(
+        http.post(apiUrl("/auth/login"), () =>
+          HttpResponse.json(testAccessTokenResponse),
+        ),
+        http.get(apiUrl("/users/me"), () => HttpResponse.json(testAdminUser)),
+      )
+      const { router } = renderWithRouter(routes, {
+        initialEntries: [
+          `/login?returnTo=${encodeURIComponent(unsafeReturnTo)}`,
+        ],
+        withAuth: true,
+      })
+
+      await submitLogin(user, "admin@example.com")
+
+      expect(
+        await screen.findByRole("heading", { name: "Administrator" }),
+      ).toBeInTheDocument()
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/admin")
+      })
+      expect(router.state.location.search).toBe("")
+      expect(router.state.historyAction).toBe("REPLACE")
+    },
+  )
+
+  it("does not show an expired-session alert on a fresh anonymous visit to /login", async () => {
+    renderWithRouter(routes, {
+      initialEntries: ["/login"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Logowanie" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText("Sesja wygasła. Zaloguj się ponownie."),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("shows an expired-session alert and preserves returnTo when an active session expires", async () => {
+    const store = createAuthSessionStore()
+    let refreshCalls = 0
+    server.use(
+      http.post(apiUrl("/auth/refresh"), () => {
+        refreshCalls += 1
+        return refreshCalls === 1
+          ? HttpResponse.json(testAccessTokenResponse)
+          : unauthorizedResponse()
+      }),
+      http.get(apiUrl("/users/me"), () => HttpResponse.json(testUser)),
+      http.get(apiUrl("/users/17"), () => unauthorizedResponse()),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/driver?tab=trips"],
+      withAuth: true,
+      authStore: store,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Kierowca" }),
+    ).toBeInTheDocument()
+
+    await act(async () => {
+      await expect(getUser(17)).rejects.toThrow()
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Logowanie" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Sesja wygasła. Zaloguj się ponownie.",
+    )
+    expect(router.state.location.pathname).toBe("/login")
+    expect(
+      new URLSearchParams(router.state.location.search).get("returnTo"),
+    ).toBe("/driver?tab=trips")
+    expect(router.state.historyAction).toBe("REPLACE")
+  })
+
+  it("redirects without returnTo or an expired alert after explicit logout", async () => {
+    mockAuthenticatedAs(testUser)
+    const store = createAuthSessionStore()
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/driver?tab=trips"],
+      withAuth: true,
+      authStore: store,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Kierowca" }),
+    ).toBeInTheDocument()
+
+    await act(async () => {
+      await store.logout()
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Logowanie" }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/login")
+    expect(router.state.location.search).toBe("")
+    expect(router.state.historyAction).toBe("REPLACE")
+    expect(
+      screen.queryByText("Sesja wygasła. Zaloguj się ponownie."),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+})
+
+describe("unknown routes", () => {
+  it("renders NotFoundPage as a standalone public route outside the authenticated shell", async () => {
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/does-not-exist"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByText("Nie znaleziono strony."),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/does-not-exist")
+    expect(
+      screen.queryByRole("navigation", { name: "Nawigacja główna" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Logowanie" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Kierowca" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("renders 404 for unknown nested paths even when authenticated", async () => {
+    mockAuthenticatedAs(testUser)
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/driver/unknown"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByText("Nie znaleziono strony."),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/driver/unknown")
+    expect(
+      screen.queryByRole("navigation", { name: "Nawigacja główna" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Kierowca" }),
+    ).not.toBeInTheDocument()
   })
 })

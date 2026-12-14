@@ -1,8 +1,12 @@
 import { useState, type FormEvent } from "react"
-import { Navigate, useNavigate } from "react-router"
+import { Navigate, useLocation, useNavigate } from "react-router"
 
 import { useAuth } from "@/auth/auth-context"
-import { getRoleHomePath } from "@/auth/role-home"
+import {
+  getReturnToFromSearch,
+  resolvePostLoginPath,
+} from "@/auth/return-to"
+import { SessionChecking } from "@/auth/SessionStatus"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,8 +23,10 @@ import { mapLoginError, type LoginFormErrors } from "./login-errors"
 import { loginSchema } from "./login-schema"
 
 export function LoginPage() {
-  const { status, user, login } = useAuth()
+  const { status, user, reason, login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = getReturnToFromSearch(location.search)
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -28,22 +34,14 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   if (status === "checking") {
-    return (
-      <main className="flex min-h-screen items-center justify-center px-4 py-10">
-        <p
-          role="status"
-          aria-live="polite"
-          className="text-sm text-muted-foreground"
-        >
-          Sprawdzanie sesji…
-        </p>
-      </main>
-    )
+    return <SessionChecking />
   }
 
   if (status === "authenticated" && user) {
-    return <Navigate to={getRoleHomePath(user.role)} replace />
+    return <Navigate to={resolvePostLoginPath(user.role, returnTo)} replace />
   }
+
+  const showExpiredAlert = status === "anonymous" && reason === "expired"
 
   function clearFieldError(field: "email" | "password") {
     setErrors((current) => {
@@ -81,7 +79,9 @@ export function LoginPage() {
     try {
       const result = await login(parsed.data.email, parsed.data.password)
       if (result.ok) {
-        navigate(getRoleHomePath(result.user.role), { replace: true })
+        navigate(resolvePostLoginPath(result.user.role, returnTo), {
+          replace: true,
+        })
         return
       }
       setErrors(mapLoginError(result.error))
@@ -106,6 +106,12 @@ export function LoginPage() {
             Zaloguj się, aby przejść do panelu DriveSense.
           </p>
         </header>
+
+        {showExpiredAlert && (
+          <Alert className="mb-6">
+            <AlertTitle>Sesja wygasła. Zaloguj się ponownie.</AlertTitle>
+          </Alert>
+        )}
 
         <Card>
           <CardHeader>

@@ -124,6 +124,20 @@ export function createAuthSessionStore(
     queryCacheClearer?.()
   }
 
+  function becomeAnonymous(reason?: AuthReason): void {
+    epoch += 1
+    inFlight = null
+    refreshInFlight = null
+    recoveryInFlight = null
+    clearAccessToken()
+    setState(
+      reason === undefined
+        ? { status: "anonymous", user: null }
+        : { status: "anonymous", user: null, reason },
+    )
+    clearQueryCache()
+  }
+
   function expireSession(failedToken?: string | null): void {
     if (failedToken !== undefined && getAccessToken() !== failedToken) {
       return
@@ -136,18 +150,12 @@ export function createAuthSessionStore(
       return
     }
 
-    epoch += 1
-    inFlight = null
-    refreshInFlight = null
-    recoveryInFlight = null
-    clearAccessToken()
-    setState({ status: "anonymous", user: null, reason: "expired" })
-    clearQueryCache()
+    becomeAnonymous("expired")
   }
 
   function handleBootstrapError(error: unknown): void {
     if (isUnauthorized(error)) {
-      expireSession()
+      becomeAnonymous()
       return
     }
 
