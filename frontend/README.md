@@ -73,8 +73,10 @@ attaches `Authorization: Bearer <access_token>` from the in-memory auth
 session on protected requests (never on `/auth/login`, `/auth/register`,
 `/auth/refresh`, or `/auth/logout`), maps non-2xx responses to `ProblemError`
 with RFC 9457 fields, and handles JSON request bodies and empty or `204`
-responses safely. Transparent 401 refresh/retry is handled separately
-(PZ-238).
+responses safely. On a protected `401` it runs a single shared cookie-based
+refresh, reloads `/users/me` into session state, and retries the original
+request once with the new Bearer token; refresh or retry failure expires the
+session and clears cached queries. `403` responses never refresh or log out.
 
 ## Tests
 
