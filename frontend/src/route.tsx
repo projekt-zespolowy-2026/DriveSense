@@ -9,7 +9,6 @@ import { DriverHomePage } from "./pages/DriverHomePage"
 import { LoginPage } from "./pages/LoginPage"
 import { MechanicHomePage } from "./pages/MechanicHomePage"
 import { NotFoundPage } from "./pages/NotFoundPage"
-import { RoleLayout } from "./pages/RoleLayout"
 import { RootLayout } from "./pages/RootLayout"
 
 export const routes: RouteObject[] = [
@@ -32,12 +31,7 @@ export const routes: RouteObject[] = [
             <RootLayout />
           </RequireRole>
         ),
-        children: [
-          {
-            Component: RoleLayout,
-            children: [{ index: true, Component: DriverHomePage }],
-          },
-        ],
+        children: [{ index: true, Component: DriverHomePage }],
       },
       {
         path: "/mechanic",
@@ -46,12 +40,7 @@ export const routes: RouteObject[] = [
             <RootLayout />
           </RequireRole>
         ),
-        children: [
-          {
-            Component: RoleLayout,
-            children: [{ index: true, Component: MechanicHomePage }],
-          },
-        ],
+        children: [{ index: true, Component: MechanicHomePage }],
       },
       {
         path: "/admin",
@@ -60,12 +49,7 @@ export const routes: RouteObject[] = [
             <RootLayout />
           </RequireRole>
         ),
-        children: [
-          {
-            Component: RoleLayout,
-            children: [{ index: true, Component: AdminHomePage }],
-          },
-        ],
+        children: [{ index: true, Component: AdminHomePage }],
       },
     ],
   },
