@@ -1,12 +1,21 @@
 import {
   getCurrentUser as getCurrentUserRequest,
+  login as loginRequest,
   logout as logoutRequest,
   refreshToken as refreshTokenRequest,
 } from "@/api/generated"
-import type { AccessTokenResponse, User } from "@/api/generated/model"
+import type {
+  AccessTokenResponse,
+  LoginRequest,
+  User,
+} from "@/api/generated/model"
 import { isProblemError } from "@/api/problem"
 
-import { clearAccessToken, setAccessToken } from "./token-store"
+import {
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+} from "./token-store"
 
 export type AuthStatus = "checking" | "authenticated" | "anonymous" | "error"
 
@@ -22,8 +31,13 @@ export interface AuthSessionState {
 
 export type LogoutResult = { ok: true } | { ok: false; error: unknown }
 
+export type LoginResult =
+  | { ok: true; user: User }
+  | { ok: false; error: unknown }
+
 export interface AuthSessionStoreOptions {
   refreshToken?: () => Promise<AccessTokenResponse>
+  login?: (request: LoginRequest) => Promise<AccessTokenResponse>
   getCurrentUser?: () => Promise<User>
   logout?: () => Promise<void>
 }
@@ -33,6 +47,7 @@ export interface AuthSessionStore {
   subscribe: (listener: () => void) => () => void
   bootstrap: () => Promise<void>
   retry: () => Promise<void>
+  login: (email: string, password: string) => Promise<LoginResult>
   logout: () => Promise<LogoutResult>
   setQueryCacheClearer: (clearer: (() => void) | null) => void
   reset: () => void
@@ -51,6 +66,7 @@ export function createAuthSessionStore(
   options: AuthSessionStoreOptions = {},
 ): AuthSessionStore {
   const refreshToken = options.refreshToken ?? refreshTokenRequest
+  const loginRequestFn = options.login ?? loginRequest
   const getCurrentUser = options.getCurrentUser ?? getCurrentUserRequest
   const logoutRequestFn = options.logout ?? logoutRequest
 
@@ -160,6 +176,64 @@ export function createAuthSessionStore(
     return startBootstrap()
   }
 
+  async function login(email: string, password: string): Promise<LoginResult> {
+    const loginEpoch = ++epoch
+    inFlight = null
+    clearAccessToken()
+    setState({ status: "anonymous", user: null })
+
+    let tokenResponse: AccessTokenResponse
+    try {
+      tokenResponse = await loginRequestFn({
+        email: email.trim(),
+        password,
+      })
+    } catch (error) {
+      if (loginEpoch !== epoch) {
+        return { ok: false, error: new Error("Login was superseded") }
+      }
+      clearAccessToken()
+      setState({ status: "anonymous", user: null })
+      return { ok: false, error }
+    }
+
+    if (loginEpoch !== epoch) {
+      return { ok: false, error: new Error("Login was superseded") }
+    }
+
+    const accessToken = tokenResponse.access_token
+    setAccessToken(accessToken)
+
+    let user: User
+    try {
+      user = await getCurrentUser()
+    } catch (error) {
+      if (loginEpoch === epoch) {
+        if (getAccessToken() === accessToken) {
+          clearAccessToken()
+        }
+        setState({ status: "anonymous", user: null })
+      } else if (getAccessToken() === accessToken) {
+        clearAccessToken()
+      }
+      return {
+        ok: false,
+        error:
+          loginEpoch === epoch ? error : new Error("Login was superseded"),
+      }
+    }
+
+    if (loginEpoch !== epoch) {
+      if (getAccessToken() === accessToken) {
+        clearAccessToken()
+      }
+      return { ok: false, error: new Error("Login was superseded") }
+    }
+
+    setState({ status: "authenticated", user })
+    return { ok: true, user }
+  }
+
   async function logout(): Promise<LogoutResult> {
     const logoutEpoch = ++epoch
     inFlight = null
@@ -204,6 +278,7 @@ export function createAuthSessionStore(
     },
     bootstrap,
     retry,
+    login,
     logout,
     setQueryCacheClearer: (clearer) => {
       queryCacheClearer = clearer

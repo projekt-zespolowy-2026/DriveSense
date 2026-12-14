@@ -12,10 +12,15 @@ function renderGuard(
   overrides: Partial<AuthContextValue> & Pick<AuthContextValue, "status">,
 ) {
   const retry = vi.fn(async () => {})
+  const login = vi.fn(async () => ({
+    ok: false as const,
+    error: new Error("not configured"),
+  }))
   const logout = vi.fn(async () => ({ ok: true as const }))
   const value: AuthContextValue = {
     user: null,
     retry,
+    login,
     logout,
     ...overrides,
   }

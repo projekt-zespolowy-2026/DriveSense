@@ -40,7 +40,7 @@ describe("protected routes", () => {
       })
 
       expect(
-        await screen.findByText("DriveSense — logowanie"),
+        await screen.findByRole("heading", { name: "Logowanie" }),
       ).toBeInTheDocument()
       expect(router.state.location.pathname).toBe("/login")
       expect(router.state.historyAction).toBe("REPLACE")
@@ -70,7 +70,7 @@ describe("protected routes", () => {
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(path)
     expect(
-      screen.queryByText("DriveSense — logowanie"),
+      screen.queryByRole("heading", { name: "Logowanie" }),
     ).not.toBeInTheDocument()
   })
 
@@ -93,7 +93,7 @@ describe("protected routes", () => {
       screen.queryByRole("heading", { name: "Kierowca" }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText("DriveSense — logowanie"),
+      screen.queryByRole("heading", { name: "Logowanie" }),
     ).not.toBeInTheDocument()
 
     await act(async () => {
@@ -140,7 +140,7 @@ describe("protected routes", () => {
       screen.queryByRole("heading", { name: "Kierowca" }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText("DriveSense — logowanie"),
+      screen.queryByRole("heading", { name: "Logowanie" }),
     ).not.toBeInTheDocument()
     expect(router.state.location.pathname).toBe("/driver")
 

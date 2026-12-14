@@ -33,6 +33,7 @@ export function AuthProvider({
     () => ({
       ...state,
       retry: store.retry,
+      login: store.login,
       logout: store.logout,
     }),
     [state, store],

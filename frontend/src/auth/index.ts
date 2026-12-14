@@ -1,5 +1,6 @@
 export * from "./AuthProvider"
 export * from "./RequireAuth"
 export * from "./auth-context"
+export * from "./role-home"
 export * from "./session-store"
 export * from "./token-store"

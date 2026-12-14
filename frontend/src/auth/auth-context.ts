@@ -1,9 +1,14 @@
 import { createContext, useContext } from "react"
 
-import type { AuthSessionState, LogoutResult } from "./session-store"
+import type {
+  AuthSessionState,
+  LoginResult,
+  LogoutResult,
+} from "./session-store"
 
 export interface AuthContextValue extends AuthSessionState {
   retry: () => Promise<void>
+  login: (email: string, password: string) => Promise<LoginResult>
   logout: () => Promise<LogoutResult>
 }
 
