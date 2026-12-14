@@ -1,3 +1,4 @@
+import { getAccessToken } from "../auth/token-store"
 import { parseProblem, ProblemError } from "./problem"
 
 // Orval passes the generated error response shape as a generic parameter; apiFetch
@@ -48,6 +49,13 @@ function prepareBody(
   return JSON.stringify(body)
 }
 
+const PUBLIC_AUTH_PATH = /(?:^|\/)auth\/(?:login|register|refresh|logout)\/?$/
+
+function isPublicAuthRequest(url: string): boolean {
+  const pathname = new URL(url, "http://localhost").pathname
+  return PUBLIC_AUTH_PATH.test(pathname)
+}
+
 async function parseSuccessResponse<T>(response: Response): Promise<T> {
   if (response.status === 204 || response.status === 205) {
     return undefined as T
@@ -75,6 +83,12 @@ export async function apiFetch<T>(
   options: ApiFetchOptions = {},
 ): Promise<T> {
   const headers = new Headers(options.headers)
+  if (!isPublicAuthRequest(url) && !headers.has("Authorization")) {
+    const accessToken = getAccessToken()
+    if (accessToken) {
+      headers.set("Authorization", `Bearer ${accessToken}`)
+    }
+  }
   const body = prepareBody(options.body, headers)
 
   const response = await globalThis.fetch(url, {

@@ -69,9 +69,12 @@ not edit files in `src/api/generated/` manually; update the OpenAPI contract
 or `orval.config.ts` instead.
 
 `apiFetch` sends relative `/api/v1` requests with `credentials: "include"`,
-maps non-2xx responses to `ProblemError` with RFC 9457 fields, and handles
-JSON request bodies and empty or `204` responses safely. Authentication token
-injection is intentionally not implemented here yet (PZ-200).
+attaches `Authorization: Bearer <access_token>` from the in-memory auth
+session on protected requests (never on `/auth/login`, `/auth/register`,
+`/auth/refresh`, or `/auth/logout`), maps non-2xx responses to `ProblemError`
+with RFC 9457 fields, and handles JSON request bodies and empty or `204`
+responses safely. Transparent 401 refresh/retry is handled separately
+(PZ-238).
 
 ## Tests
 
@@ -90,7 +93,9 @@ Conventions:
 - Render components with `renderWithProviders` from `src/test/render.tsx`. It
   creates a fresh `QueryClient` per test with retries disabled, wraps the UI in
   the app-level `Toaster`, returns the client as `queryClient`, and cleans up
-  through the shared setup.
+  through the shared setup. Pass `withAuth: true` to include `AuthProvider`
+  (optionally with `strictMode` or a custom `authStore`); use `renderWithRouter`
+  for router-aware tests with `createMemoryRouter`.
 - MSW handlers and fixtures live in `src/test/mocks/handlers.ts`; the shared
   server in `src/test/mocks/server.ts` starts, resets, and closes with the test
   suite. Individual tests can override handlers with `server.use(...)`.
