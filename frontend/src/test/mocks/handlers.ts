@@ -1,10 +1,8 @@
 import { http, HttpResponse } from "msw"
 
-import type { components } from "../../api/schema"
+import type { User } from "../../api/generated/model"
 
 export const TEST_API_BASE_URL = "http://localhost:3000/api/v1"
-
-type User = components["schemas"]["User"]
 
 export const testUser: User = {
   id: 17,

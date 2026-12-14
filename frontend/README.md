@@ -6,7 +6,7 @@ Tailwind CSS.
 
 ## Requirements
 
-- Node.js 20+ (CI uses Node.js 22)
+- Node.js 22.18+ (required by Orval 8; CI uses Node.js 22)
 - npm
 
 ## Install
@@ -19,10 +19,6 @@ npm ci
 ```
 
 Use `npm install` instead of `npm ci` when intentionally updating dependencies.
-
-`frontend/.npmrc` sets `legacy-peer-deps=true` because `openapi-typescript` 7
-declares a peer dependency on TypeScript `^5.x` while this project uses
-TypeScript 6. Remove this workaround once the tool supports TypeScript 6.
 
 ## Development
 
@@ -52,19 +48,30 @@ npm run lint
 npx tsc -b
 ```
 
-## API types
+## API client and hooks
 
-The TypeScript API types in `src/api/schema.d.ts` are generated from the
-canonical OpenAPI contract at `docs/api/openapi.yaml`. Regenerate them after
-any contract change:
+TanStack Query hooks, fetch functions, and TypeScript models in
+`src/api/generated/` are generated with Orval from the canonical OpenAPI
+contract at `docs/api/openapi.yaml`. Regenerate them after any contract
+change:
 
 ```bash
 cd frontend
 npm run generate:api
 ```
 
-The generated file is committed and ignored by ESLint, but it is still
-typechecked. CI fails when the committed schema drifts from the contract.
+Generation uses `frontend/orval.config.ts` (`tags-split` mode, models in
+`src/api/generated/model`, TanStack Query hooks with the `fetch` HTTP client,
+and the custom `apiFetch` mutator in `src/api/mutator.ts`). The generated
+directory is committed and ignored by ESLint, but it is still typechecked.
+CI fails when the committed generated directory drifts from the contract. Do
+not edit files in `src/api/generated/` manually; update the OpenAPI contract
+or `orval.config.ts` instead.
+
+`apiFetch` sends relative `/api/v1` requests with `credentials: "include"`,
+maps non-2xx responses to `ProblemError` with RFC 9457 fields, and handles
+JSON request bodies and empty or `204` responses safely. Authentication token
+injection is intentionally not implemented here yet (PZ-200).
 
 ## Tests
 
