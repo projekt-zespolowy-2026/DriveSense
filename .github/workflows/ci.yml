@@ -114,15 +114,15 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Regenerate API schema
+      - name: Regenerate API client and hooks
         run: npm run generate:api
 
-      - name: Check generated schema is tracked and up to date
+      - name: Check generated API client and hooks are tracked and up to date
         working-directory: .
         run: |
-          git diff --exit-code -- frontend/src/api/schema.d.ts
-          if [ -n "$(git ls-files --others --exclude-standard -- frontend/src/api/schema.d.ts)" ]; then
-            echo "frontend/src/api/schema.d.ts is not tracked in git"
+          git diff --exit-code -- frontend/src/api/generated
+          if [ -n "$(git ls-files --others --exclude-standard -- frontend/src/api/generated)" ]; then
+            echo "frontend/src/api/generated contains untracked files"
             exit 1
           fi
 

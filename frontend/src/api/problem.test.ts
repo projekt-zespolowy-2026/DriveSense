@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import type { Problem } from "./generated/model"
 import {
   FALLBACK_PROBLEM_TYPE,
   isProblemError,
@@ -10,7 +11,7 @@ import {
 
 describe("parseProblemPayload", () => {
   it("parses all RFC 9457 fields including validation field errors", () => {
-    const payload = {
+    const payload: Problem = {
       type: "urn:drivesense:problem:validation",
       title: "Validation failed",
       status: 422,
@@ -112,7 +113,7 @@ describe("parseProblem", () => {
 
 describe("ProblemError", () => {
   it("maps problem fields onto an Error subclass", () => {
-    const problem = {
+    const problem: Problem = {
       type: "urn:drivesense:problem:validation",
       title: "Validation failed",
       status: 422,

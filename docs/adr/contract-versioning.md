@@ -76,16 +76,16 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - PR podaje: typ zmiany (łamjąca/niełamjąca), dotknięte klienty, plan migracji lub deprecacji oraz zmianę `info.version`.
 - CI uruchamia `redocly lint` (lub Spectral) oraz `oasdiff` porównujący specyfikację PR z `main`.
 - `oasdiff` przerywa build przy zmianie łamiącej, chyba że PR wprowadza `/api/v2` albo ma label `breaking-change` i jawny plan migracji.
-- CI uruchamia job `frontend-contract`: `npm ci`, `npm run generate:api` i `git diff --exit-code -- frontend/src/api/schema.d.ts`. Różnica między wygenerowanym a zacommitowanym schematem przerywa build.
-- Na starcie check kontraktu (`redocly`/`oasdiff`) jest nieblokujący zgodnie z `PLAN.md` §4.6; staje się blokujący przy zamrożeniu v1. Job `frontend-contract` jest blokujący od razu, bo chroni zacommitowany schemat przed dryfem.
+- CI uruchamia job `frontend-contract`: `npm ci`, `npm run generate:api`, sprawdza `git diff --exit-code -- frontend/src/api/generated` oraz brak nieśledzonych plików w `frontend/src/api/generated`. Różnica między wygenerowanym a zacommitowanym kodem klienta i hooków przerywa build.
+- Na starcie check kontraktu (`redocly`/`oasdiff`) jest nieblokujący zgodnie z `PLAN.md` §4.6; staje się blokujący przy zamrożeniu v1. Job `frontend-contract` jest blokujący od razu, bo chroni zacommitowany katalog generowany przed dryfem.
 - Automatyczne testy konformancji backendu ze specyfikacją są poza MVP; frontend testuje własny klient na handlerach MSW, niezależnie od implementacji backendu.
 
 ### Klienty
 
-- Frontend korzysta z generowanych typów/klienta z OpenAPI; nie utrzymuje ręcznie duplikatów typów.
-- Typy generuje `openapi-typescript` (devDependency) z `docs/api/openapi.yaml` do commitowanego pliku `frontend/src/api/schema.d.ts` za pomocą `npm run generate:api`. Plik jest ignorowany przez ESLint, ale nadal sprawdzany przez TypeScript.
-- Klient runtime opiera się na `openapi-fetch` z relatywnym `baseUrl: "/api/v1"` i `credentials: "include"`. Każda odpowiedź non-2xx jest zamieniana na typowany `ProblemError` z polami RFC 9457 (w tym `errors[]`), a dla niepoprawnego lub nie-JSON body powstaje syntetyczny problem `about:blank` z zachowanym statusem HTTP. Wstrzykiwanie access tokenu jest odłożone do historii autoryzacji.
-- Drift między kontraktem a wygenerowanym schematem wyłapuje job CI `frontend-contract` opisany w sekcji Review i CI.
+- Frontend korzysta z generowanych hooków TanStack Query, funkcji i typów z OpenAPI; nie utrzymuje ręcznie duplikatów typów.
+- Klient, hooki i modele generuje Orval 8 (devDependency) z `docs/api/openapi.yaml` do commitowanego katalogu `frontend/src/api/generated/` (tryb `tags-split`, modele w `frontend/src/api/generated/model`) za pomocą `npm run generate:api`. Katalog jest ignorowany przez ESLint, ale nadal sprawdzany przez TypeScript.
+- Wygenerowane funkcje i hooki korzystają z mutatora `apiFetch` (`frontend/src/api/mutator.ts`) z relatywnym `baseUrl: "/api/v1"` i `credentials: "include"`. Każda odpowiedź non-2xx jest zamieniana na typowany `ProblemError` z polami RFC 9457 (w tym `errors[]`), a dla niepoprawnego lub nie-JSON body powstaje syntetyczny problem `about:blank` z zachowanym statusem HTTP. Hooki mają błąd typowany jako `ProblemError`, a przy błędach sieciowych rozróżnienie zapewnia `isProblemError`. Wstrzykiwanie access tokenu jest odłożone do PZ-200; mutator nie implementuje logiki sesji ani odświeżania tokenu.
+- Drift między kontraktem a wygenerowanym katalogiem wyłapuje job CI `frontend-contract` opisany w sekcji Review i CI.
 - Frontend i ESP32 ignorują nieznane pola i nieznane wartości enumów, nie polegają na kolejności pól i obsługują `application/problem+json` po `type`.
 - Dzięki temu dodawanie pól i wartości enumów jest rzeczywiście niełamjące.
 
@@ -95,7 +95,7 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - Zapisujemy zmiany łamiące, deprecacje, usunięcia i notatki migracyjne.
 - Przed zamrożeniem v1 wystarczą `info.version` i opisy PR.
 
-**Rozważone odrzucone opcje:** wersjonowanie w nagłówkach, media type lub payloadzie (mniej widoczne i trudniejsze dla ESP32); wersjonowanie po dacie (trudniejsze do przewidzenia); GraphQL (nadmiarowy dla tego API); osobne pliki `openapi.v1.yaml`/`openapi.v2.yaml` (wiele źródeł prawdy); kopiowanie całego drzewa schematów przy v2 (gwarantowany dryf); pozostanie przy RFC 7807 (9457 jest aktualne i kompatybilne); brak wersjonowania (każda zmiana łamiąca natychmiast psuje klientów); ręcznie utrzymywane typy i klient fetch zamiast `openapi-typescript` i `openapi-fetch` (ryzyko dryfu i błędów typów); pozostawienie generowanego schematu bez kontroli w CI (dryf wykrywany dopiero podczas builda); automatyczne testy konformancji backendu w MVP (odłożone do F2/F3, wybieramy generowane typy i review).
+**Rozważone odrzucone opcje:** wersjonowanie w nagłówkach, media type lub payloadzie (mniej widoczne i trudniejsze dla ESP32); wersjonowanie po dacie (trudniejsze do przewidzenia); GraphQL (nadmiarowy dla tego API); osobne pliki `openapi.v1.yaml`/`openapi.v2.yaml` (wiele źródeł prawdy); kopiowanie całego drzewa schematów przy v2 (gwarantowany dryf); pozostanie przy RFC 7807 (9457 jest aktualne i kompatybilne); brak wersjonowania (każda zmiana łamiąca natychmiast psuje klientów); ręcznie utrzymywane typy i klient fetch zamiast Orval z generowanymi hookami TanStack Query (ryzyko dryfu i błędów typów); pozostawienie generowanego klienta i hooków bez kontroli w CI (dryf wykrywany dopiero podczas builda); automatyczne testy konformancji backendu w MVP (odłożone do F2/F3, wybieramy generowane typy i review).
 
 ## Konsekwencje
 
@@ -105,14 +105,14 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - Kontrakt-first ogranicza równoległy dryf backendu i frontendu.
 - Klasyfikacja zmian i `oasdiff` zamieniają politykę w automatyczną bramkę.
 - Stabilny format błędów ułatwia obsługę frontendowi i ESP32.
-- Generowane typy frontendu zmniejszają ręczne duplikowanie kontraktu.
-- Job `frontend-contract` wykrywa dryf wygenerowanego schematu już w PR.
+- Generowane hooki, funkcje i typy frontendu zmniejszają ręczne duplikowanie kontraktu.
+- Job `frontend-contract` wykrywa dryf wygenerowanego katalogu już w PR.
 - Deprecacja i changelog dają klientom czas na migrację.
 
 ### Negatywne
 
 - Utrzymywanie v1 i v2 równocześnie zwiększa rozmiar `openapi.yaml` i koszt review.
-- Zmiana kontraktu wymaga regeneracji i commita `frontend/src/api/schema.d.ts`.
+- Zmiana kontraktu wymaga regeneracji i commita `frontend/src/api/generated/`.
 - Brak testów konformancji backendu oznacza ryzyko driftu implementacji względem specyfikacji.
 - `redocly`/`oasdiff` to dodatkowe narzędzia i konfiguracja CI.
 - Deprecacja wymaga dyscypliny i czasu, zanim element można usunąć.

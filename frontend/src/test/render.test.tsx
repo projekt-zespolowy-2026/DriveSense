@@ -1,36 +1,43 @@
-import { useQuery } from "@tanstack/react-query"
 import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { http, HttpResponse } from "msw"
 import { describe, expect, it } from "vitest"
 
-import { createApiClient } from "@/api/client"
+import { useGetCurrentUser } from "@/api/generated/users/users"
+import { isProblemError } from "@/api/problem"
 import { toast } from "@/components/ui/toast"
 import { renderWithProviders } from "./render"
 import { TEST_API_BASE_URL, testUser } from "./mocks/handlers"
-
-const testClient = createApiClient({ baseUrl: TEST_API_BASE_URL })
+import { server } from "./mocks/server"
 
 function CurrentUser() {
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["users", "me"],
-    queryFn: async () => {
-      const { data: user } = await testClient.GET("/users/me")
-      if (!user) {
-        throw new Error("Expected user data")
-      }
-      return user
-    },
-  })
+  const { data, isPending, isError } = useGetCurrentUser()
 
   if (isPending) {
     return <p>Ładowanie…</p>
   }
 
-  if (isError) {
+  if (isError || !data) {
     return <p>Nie udało się pobrać użytkownika</p>
   }
 
   return <p>{data.email}</p>
+}
+
+function CurrentUserError() {
+  const { error, isError } = useGetCurrentUser()
+
+  if (!isError) {
+    return <p>Ładowanie…</p>
+  }
+
+  return (
+    <p>
+      {isProblemError(error)
+        ? `${error.status}: ${error.title}`
+        : "Nieznany błąd"}
+    </p>
+  )
 }
 
 function ToastTrigger() {
@@ -51,7 +58,7 @@ function ToastTrigger() {
 }
 
 describe("renderWithProviders", () => {
-  it("renders through a fresh QueryClient with an MSW-backed query", async () => {
+  it("renders through a fresh QueryClient with an MSW-backed generated hook", async () => {
     const first = renderWithProviders(<CurrentUser />)
 
     expect(screen.getByText("Ładowanie…")).toBeInTheDocument()
@@ -62,6 +69,29 @@ describe("renderWithProviders", () => {
 
     expect(second.queryClient).not.toBe(first.queryClient)
     expect(await screen.findByText(testUser.email)).toBeInTheDocument()
+  })
+
+  it("exposes generated hook errors as ProblemError", async () => {
+    server.use(
+      http.get(`${TEST_API_BASE_URL}/users/me`, () =>
+        HttpResponse.json(
+          {
+            type: "urn:drivesense:problem:unauthorized",
+            title: "Unauthorized",
+            status: 401,
+            detail: "Missing or invalid access token.",
+          },
+          {
+            status: 401,
+            headers: { "Content-Type": "application/problem+json" },
+          },
+        ),
+      ),
+    )
+
+    renderWithProviders(<CurrentUserError />)
+
+    expect(await screen.findByText("401: Unauthorized")).toBeInTheDocument()
   })
 
   it("renders toast feedback through the shared providers", async () => {

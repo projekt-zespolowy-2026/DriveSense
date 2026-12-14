@@ -1,7 +1,6 @@
-import type { components } from "./schema"
+import type { FieldError, Problem } from "./generated/model"
 
-export type Problem = components["schemas"]["Problem"]
-export type FieldError = components["schemas"]["FieldError"]
+export type { FieldError, Problem }
 
 export const FALLBACK_PROBLEM_TYPE = "about:blank"
 
