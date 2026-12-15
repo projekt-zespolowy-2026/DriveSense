@@ -18,9 +18,11 @@ async def read_body(request: Request) -> bytes:
 
 
 def parse_trip(body: bytes, content_type: str) -> tuple[TripIngest, TripSource]:
-    is_csv = content_type.split(";")[0].strip().lower() == "text/csv"
+    media_type = content_type.split(";")[0].strip().lower()
+    if media_type not in ("application/json", "text/csv"):
+        raise HTTPException(415, "Content-Type must be application/json or text/csv.")
     try:
-        if is_csv:
+        if media_type == "text/csv":
             return TripIngest.model_validate(read_csv(body)), "import_csv"
         return TripIngest.model_validate_json(body), "import_json"
     except ValidationError as error:

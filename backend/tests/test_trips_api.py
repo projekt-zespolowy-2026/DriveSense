@@ -302,10 +302,11 @@ def test_import_accepts_old_trip_of_revoked_device(client):
     [
         ({"device_id": "NOPE"}, 422, "device_id"),
         ({"dtc_codes": ["P9999"]}, 422, "dtc_codes[0]"),
+        ({"telemetry": []}, 422, "telemetry"),
         ({"device_id": "FREE"}, 403, None),
         ({"vin": "WVGZZZ1TZ6W999999"}, 403, None),
     ],
-    ids=["unknown device", "unknown dtc", "no vehicle", "other vin"],
+    ids=["unknown device", "unknown dtc", "no samples", "no vehicle", "other vin"],
 )
 def test_rejected_import_saves_nothing(client, session, changes, status, field):
     response = import_json(client, **changes)
@@ -429,8 +430,36 @@ def test_invalid_csv_values_give_422(client, session, rows, field):
     assert count(session, Trip) == 0
 
 
-def test_broken_json_import_still_gives_400(client):
-    assert import_csv(client, b"{", "application/json").status_code == 400
+@pytest.mark.parametrize("body", [b"", b"{", CSV_FILE.read_bytes()], ids=["empty", "cut", "csv"])
+def test_broken_json_gives_400(client, body):
+    response = import_csv(client, body, "application/json; charset=utf-8")
+
+    assert response.status_code == 400
+    assert response.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.parametrize("content_type", ["", "text/plain", "multipart/form-data; boundary=x"])
+def test_unsupported_content_type_gives_415(client, session, content_type):
+    response = import_csv(client, content_type=content_type)
+
+    assert response.status_code == 415
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json() == {
+        "status": 415,
+        "instance": f"{URL}/import",
+        "type": "about:blank",
+        "title": "Unsupported Media Type",
+        "detail": "Content-Type must be application/json or text/csv.",
+    }
+    assert count(session, Trip) == 0
+
+
+def test_import_without_content_type_gives_415(client):
+    headers = {"Authorization": f"Bearer {create_access_token(1, 'mechanic')}"}
+
+    response = client.post(f"{URL}/import", headers=headers, content=CSV_FILE.read_bytes())
+
+    assert response.status_code == 415
 
 
 def days(response):

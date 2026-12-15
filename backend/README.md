@@ -117,11 +117,12 @@ Każdy błąd obsłużony przez API ma ten sam kształt:
 
 | Kod | Znaczenie |
 | --- | --- |
-| 400 | treść zapytania nie jest poprawnym JSON-em |
+| 400 | treść zapytania nie jest poprawnym JSON-em, a przy imporcie trasy także poprawnym CSV |
 | 401 | zły e-mail lub hasło albo brak ważnego tokenu |
 | 403 | ta rola nie ma dostępu |
 | 404 | nie istnieje albo należy do innego kierowcy |
 | 409 | taki VIN lub `device_id` już jest |
+| 415 | tylko import trasy: `Content-Type` inny niż `application/json` i `text/csv` |
 | 422 | niepoprawne pola |
 
 ## Więcej o seedzie
