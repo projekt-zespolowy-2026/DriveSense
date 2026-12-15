@@ -1,36 +1,59 @@
-import { createBrowserRouter } from "react-router"
+import { createBrowserRouter, type RouteObject } from "react-router"
 
+import { RedirectIfAuthenticated } from "./auth/RedirectIfAuthenticated"
+import { RequireAuth } from "./auth/RequireAuth"
+import { RequireRole } from "./auth/RequireRole"
+import { RoleHomeRedirect } from "./auth/RoleHomeRedirect"
 import { AdminHomePage } from "./pages/AdminHomePage"
 import { DriverHomePage } from "./pages/DriverHomePage"
-import { HomePage } from "./pages/HomePage"
 import { LoginPage } from "./pages/LoginPage"
 import { MechanicHomePage } from "./pages/MechanicHomePage"
 import { NotFoundPage } from "./pages/NotFoundPage"
-import { RoleLayout } from "./pages/RoleLayout"
 import { RootLayout } from "./pages/RootLayout"
 
-export const router = createBrowserRouter([
-  { path: "/login", Component: LoginPage },
+export const routes: RouteObject[] = [
   {
-    Component: RootLayout,
+    path: "/login",
+    element: (
+      <RedirectIfAuthenticated>
+        <LoginPage />
+      </RedirectIfAuthenticated>
+    ),
+  },
+  { path: "/", Component: RoleHomeRedirect },
+  {
+    Component: RequireAuth,
     children: [
-      { path: "/", Component: HomePage },
       {
         path: "/driver",
-        Component: RoleLayout,
+        element: (
+          <RequireRole role="driver">
+            <RootLayout />
+          </RequireRole>
+        ),
         children: [{ index: true, Component: DriverHomePage }],
       },
       {
         path: "/mechanic",
-        Component: RoleLayout,
+        element: (
+          <RequireRole role="mechanic">
+            <RootLayout />
+          </RequireRole>
+        ),
         children: [{ index: true, Component: MechanicHomePage }],
       },
       {
         path: "/admin",
-        Component: RoleLayout,
+        element: (
+          <RequireRole role="admin">
+            <RootLayout />
+          </RequireRole>
+        ),
         children: [{ index: true, Component: AdminHomePage }],
       },
-      { path: "*", Component: NotFoundPage },
     ],
   },
-])
+  { path: "*", Component: NotFoundPage },
+]
+
+export const router = createBrowserRouter(routes)

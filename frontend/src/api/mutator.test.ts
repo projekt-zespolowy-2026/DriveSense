@@ -1,7 +1,14 @@
 import { http, HttpResponse } from "msw"
 import { describe, expect, it, vi } from "vitest"
 
-import { getCurrentUser, login, logout } from "./generated"
+import { setAccessToken } from "../auth/token-store"
+import {
+  getCurrentUser,
+  login,
+  logout,
+  refreshToken,
+  register,
+} from "./generated"
 import { apiFetch } from "./mutator"
 import { isProblemError, ProblemError } from "./problem"
 import {
@@ -46,6 +53,56 @@ describe("api mutator and generated functions", () => {
       method: "GET",
       credentials: "include",
     })
+    expect(new Headers(init?.headers).get("Authorization")).toBeNull()
+  })
+
+  it("attaches the in-memory Bearer token to protected requests", async () => {
+    setAccessToken("session-access-token")
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+
+    await getCurrentUser()
+
+    const [url, init] = fetchSpy.mock.calls[0] ?? []
+    expect(url).toBe("/api/v1/users/me")
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      "Bearer session-access-token",
+    )
+    expect(init).toMatchObject({ credentials: "include" })
+  })
+
+  it("does not attach Authorization to public auth endpoints", async () => {
+    setAccessToken("session-access-token")
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+    server.use(
+      http.post(`${TEST_API_BASE_URL}/auth/login`, () =>
+        HttpResponse.json(testAccessToken),
+      ),
+      http.post(`${TEST_API_BASE_URL}/auth/register`, () =>
+        HttpResponse.json(testUser),
+      ),
+      http.post(`${TEST_API_BASE_URL}/auth/refresh`, () =>
+        HttpResponse.json(testAccessToken),
+      ),
+      http.post(
+        `${TEST_API_BASE_URL}/auth/logout`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    )
+
+    await login(testLoginRequest)
+    await register({
+      email: testUser.email,
+      password: "correct-horse-battery",
+    })
+    await refreshToken()
+    await logout()
+
+    expect(fetchSpy).toHaveBeenCalledTimes(4)
+    for (const [, init] of fetchSpy.mock.calls) {
+      const headers = new Headers(init?.headers)
+      expect(headers.get("Authorization")).toBeNull()
+      expect(init?.credentials).toBe("include")
+    }
   })
 
   it("sends JSON request bodies and headers from generated mutations", async () => {
