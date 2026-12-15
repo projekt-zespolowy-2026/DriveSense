@@ -51,7 +51,8 @@ device_id,vin,start_time,end_time,dtc_codes,t,rpm,speed,coolant_temp,load
 ```
 
 - `dtc_codes`: wiele kodów rozdzielonych **`;`** (np. `P0115` lub puste pole).
-- Pełna trasa w JSON; `trip_fault_p0115.example.csv` pokazuje **pierwsze 30 sekund** fault (przed skokami temperatury).
+- Pełna trasa w JSON; `trip_fault_p0115.example.csv` pokazuje **pierwsze 30 sekund** fault (przed skokami temperatury) jako osobną, 30-sekundową trasę z własnym `start_time`, więc jej import nie blokuje pełnej trasy z JSON.
+- Import (JSON i CSV) odrzuca ucięty plik (422): ostatnia próbka może być najwyżej 5 sekund przed `end_time`.
 
 ## Walidacja
 

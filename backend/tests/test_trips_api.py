@@ -196,6 +196,7 @@ def test_parallel_upload_returns_stored_trip(client, session, monkeypatch):
 
 
 def last_seen(session):
+    session.rollback()
     return session.scalar(select(Device.last_seen_at).where(Device.device_id == "ESP32"))
 
 
@@ -247,6 +248,283 @@ def stored_trips(client, session):
         start_time="2026-11-02T11:00:00Z",
         end_time="2026-11-02T11:00:01Z",
     )
+
+
+def import_json(client, role="mechanic", headers=None, **changes):
+    if headers is None:
+        headers = {"Authorization": f"Bearer {create_access_token(1, role)}"}
+    payload = json.loads((FIXTURES / "trip_fault_p0115.json").read_text(encoding="utf-8"))
+    return client.post(f"{URL}/import", headers=headers, json=payload | changes)
+
+
+@pytest.mark.parametrize("role", ["mechanic", "admin"])
+def test_import_saves_whole_trip(client, session, role):
+    response = import_json(client, role)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["duplicate"] is False
+    assert body["trip"]["source"] == "import_json"
+    assert body["trip"]["vehicle_id"] == 1
+    assert body["trip"]["dtc_codes"] == ["P0115"]
+    assert count(session, TelemetrySample) == 300
+    assert last_seen(session) is None
+
+
+def test_second_import_returns_stored_trip(client, session):
+    first = import_json(client)
+
+    second = import_json(client)
+
+    assert second.status_code == 200
+    assert second.json() == first.json() | {"duplicate": True}
+    assert count(session, Trip) == 1
+
+
+def test_import_of_trip_sent_by_device_keeps_the_original(client, session):
+    send(client)
+
+    response = import_json(
+        client, start_time="2026-11-01T11:00:00Z", end_time="2026-11-01T11:05:00Z"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["duplicate"] is True
+    assert response.json()["trip"]["source"] == "device"
+    assert count(session, Trip) == 1
+
+
+def test_import_accepts_old_trip_of_revoked_device(client):
+    assert import_json(client, device_id="OLD").status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("changes", "status", "field"),
+    [
+        ({"device_id": "NOPE"}, 422, "device_id"),
+        ({"dtc_codes": ["P9999"]}, 422, "dtc_codes[0]"),
+        ({"telemetry": []}, 422, "telemetry"),
+        ({"device_id": "A\x00B"}, 422, "device_id"),
+        ({"start_time": 2026}, 422, "start_time"),
+        ({"end_time": "2026-11-02T11:06:45Z"}, 422, "telemetry"),
+        ({"device_id": "FREE"}, 403, None),
+        ({"vin": "WVGZZZ1TZ6W999999"}, 403, None),
+    ],
+    ids=[
+        "unknown device",
+        "unknown dtc",
+        "no samples",
+        "nul",
+        "number as date",
+        "cut file",
+        "no vehicle",
+        "other vin",
+    ],
+)
+def test_rejected_import_saves_nothing(client, session, changes, status, field):
+    response = import_json(client, **changes)
+
+    assert response.status_code == status
+    if field is not None:
+        assert response.json()["errors"][0]["field"] == field
+    assert count(session, Trip) == 0
+
+
+def test_import_is_forbidden_for_driver(client):
+    assert import_json(client, "driver").status_code == 403
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-Device-Token": "good"}], ids=["none", "device"])
+def test_import_without_user_token_gives_401(client, headers):
+    assert import_json(client, headers=headers).status_code == 401
+
+
+CSV_FILE = FIXTURES / "trip_fault_p0115.example.csv"
+
+
+def import_csv(client, body=None, content_type="text/csv"):
+    headers = {
+        "Authorization": f"Bearer {create_access_token(1, 'mechanic')}",
+        "Content-Type": content_type,
+    }
+    return client.post(
+        f"{URL}/import", headers=headers, content=CSV_FILE.read_bytes() if body is None else body
+    )
+
+
+def csv_body(*rows):
+    header = "device_id,vin,start_time,end_time,dtc_codes,t,rpm,speed,coolant_temp,load"
+    return "\n".join([header, *rows]).encode()
+
+
+def csv_row(t=0, device_id="ESP32", vin=VIN, codes="", load="0", start="2026-11-01T11:00:00Z"):
+    return f"{device_id},{vin},{start},2026-11-01T11:00:01Z,{codes},{t},800,10,-40,{load}"
+
+
+@pytest.mark.parametrize("content_type", ["text/csv", "Text/CSV; charset=utf-8"])
+def test_csv_import_saves_same_samples_as_json_fixture(client, session, content_type):
+    response = import_csv(client, content_type=content_type)
+
+    assert response.status_code == 201
+    assert response.json()["trip"]["source"] == "import_csv"
+    assert response.json()["trip"]["dtc_codes"] == ["P0115"]
+    payload = json.loads((FIXTURES / "trip_fault_p0115.json").read_text(encoding="utf-8"))
+    items = get_telemetry(client).json()["items"]
+    assert items == payload["telemetry"][:30]
+
+
+def test_csv_import_of_stored_trip_is_duplicate(client, session):
+    assert import_csv(client).status_code == 201
+
+    response = import_csv(client)
+
+    assert response.status_code == 200
+    assert response.json()["duplicate"] is True
+    assert count(session, TelemetrySample) == 30
+
+
+def test_example_csv_does_not_block_full_json_trip(client):
+    import_csv(client)
+
+    assert import_json(client).status_code == 201
+
+
+def test_json_import_accepts_bom(client):
+    body = b"\xef\xbb\xbf" + (FIXTURES / "trip_healthy.json").read_bytes()
+
+    assert import_csv(client, body, "application/json").status_code == 201
+
+
+@pytest.mark.parametrize(("rows", "status"), [(26, 201), (25, 422)])
+def test_cut_csv_is_rejected(client, session, rows, status):
+    lines = CSV_FILE.read_bytes().splitlines(keepends=True)
+
+    response = import_csv(client, b"".join(lines[: rows + 1]))
+
+    assert response.status_code == status
+    assert count(session, Trip) == (1 if status == 201 else 0)
+
+
+@pytest.mark.parametrize(
+    ("column", "old", "new"),
+    [
+        ("device_id", b"ESP32", b"ESP33"),
+        ("vin", b"W121203", b"W121204"),
+        ("start_time", b"11:01:40Z", b"11:01:41Z"),
+        ("end_time", b"11:02:10Z", b"11:02:11Z"),
+        ("dtc_codes", b"P0115", b"P0116"),
+    ],
+)
+def test_csv_rows_must_describe_one_trip(client, session, column, old, new):
+    head, last = CSV_FILE.read_bytes().rstrip().rsplit(b"\n", 1)
+
+    response = import_csv(client, head + b"\n" + last.replace(old, new))
+
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == column
+    assert response.json()["errors"][0]["code"] == "inconsistent_trip_metadata"
+    assert count(session, Trip) == 0
+
+
+def test_csv_import_reads_many_codes_and_empty_vin(client):
+    codes = [entry.code for entry in load_dtc_catalog()][:2]
+
+    response = import_csv(client, csv_body(csv_row(vin="", codes=";".join(codes))))
+
+    assert response.status_code == 201
+    assert response.json()["trip"]["dtc_codes"] == sorted(codes)
+    assert response.json()["trip"]["vin"] is None
+
+
+def test_csv_import_reads_file_saved_by_excel(client):
+    body = b"\xef\xbb\xbf" + csv_body(csv_row(0), csv_row(1), "").replace(b"\n", b"\r\n")
+
+    response = import_csv(client, body)
+
+    assert response.status_code == 201
+    assert response.json()["trip"]["dtc_codes"] == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"",
+        b"\xff\xfe",
+        b"device_id,vin\nESP32,x",
+        csv_body(),
+        csv_body(csv_row() + ",1"),
+        csv_body("ESP32," + VIN),
+        csv_body('"ESP32'),
+    ],
+    ids=["empty", "not utf-8", "header", "no rows", "long row", "short row", "open quote"],
+)
+def test_broken_csv_gives_400(client, session, body):
+    response = import_csv(client, body)
+
+    assert response.status_code == 400
+    assert response.headers["content-type"] == "application/problem+json"
+    assert count(session, Trip) == 0
+
+
+@pytest.mark.parametrize(
+    ("rows", "field"),
+    [
+        ([csv_row(0), csv_row(1, load="101")], "telemetry[1].load"),
+        ([csv_row(0, load="")], "telemetry[0].load"),
+        ([csv_row(0), csv_row(2)], "telemetry"),
+        ([csv_row(0), csv_row(1, device_id="FREE")], "device_id"),
+        ([csv_row(0, device_id="NOPE")], "device_id"),
+        ([csv_row(0, start="2026")], "start_time"),
+        ([csv_row(0, start="46327.4583")], "start_time"),
+    ],
+    ids=[
+        "bad value",
+        "empty value",
+        "gap in t",
+        "two trips",
+        "unknown device",
+        "year only",
+        "excel date",
+    ],
+)
+def test_invalid_csv_values_give_422(client, session, rows, field):
+    response = import_csv(client, csv_body(*rows))
+
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == field
+    assert count(session, Trip) == 0
+
+
+@pytest.mark.parametrize("body", [b"", b"{", CSV_FILE.read_bytes()], ids=["empty", "cut", "csv"])
+def test_broken_json_gives_400(client, body):
+    response = import_csv(client, body, "application/json; charset=utf-8")
+
+    assert response.status_code == 400
+    assert response.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.parametrize("content_type", ["", "text/plain", "multipart/form-data; boundary=x"])
+def test_unsupported_content_type_gives_415(client, session, content_type):
+    response = import_csv(client, content_type=content_type)
+
+    assert response.status_code == 415
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json() == {
+        "status": 415,
+        "instance": f"{URL}/import",
+        "type": "about:blank",
+        "title": "Unsupported Media Type",
+        "detail": "Content-Type must be application/json or text/csv.",
+    }
+    assert count(session, Trip) == 0
+
+
+def test_import_without_content_type_gives_415(client):
+    headers = {"Authorization": f"Bearer {create_access_token(1, 'mechanic')}"}
+
+    response = client.post(f"{URL}/import", headers=headers, content=CSV_FILE.read_bytes())
+
+    assert response.status_code == 415
 
 
 def days(response):

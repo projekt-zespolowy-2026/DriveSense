@@ -1,13 +1,14 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, get_current_user, get_device_by_token
+from app.api.deps import CurrentUser, get_current_user, get_device_by_token, require_role
+from app.api.trip_import import parse_trip, read_body
 from app.db.session import get_session
 from app.models import Device, DtcCatalog, TelemetrySample, Trip, TripDtc, Vehicle
 from app.schemas.trip import (
@@ -174,20 +175,22 @@ def get_trip_health(
     raise HTTPException(404, f"Trip {trip_id} has no health report yet.")
 
 
-@router.post("", status_code=201)
-def ingest_trip(
-    data: TripIngest,
-    device: Annotated[Device, Depends(get_device_by_token)],
-    session: Annotated[Session, Depends(get_session)],
-    response: Response,
+def update_last_seen(device: Device, source: TripSource) -> None:
+    if source == "device":  # przy imporcie plik wgrywa człowiek, urządzenie się nie łączy
+        device.last_seen_at = datetime.now(UTC)
+
+
+# wspólne dla urządzenia i importu: nowa trasa daje 201, już zapisana 200
+def store_trip(
+    session: Session, device: Device, data: TripIngest, source: TripSource, response: Response
 ) -> TripIngestResult:
     check_device_identity(session, device, data)
     trip = find_trip(session, data.device_id, data.start_time)
     if trip is None:
         check_dtc_codes(session, data.dtc_codes)
         try:
-            trip = save_trip(session, device, data, "device")
-            device.last_seen_at = datetime.now(UTC)
+            trip = save_trip(session, device, data, source)
+            update_last_seen(device, source)
             session.commit()
             return to_result(session, trip, duplicate=False)
         except IntegrityError:
@@ -197,6 +200,38 @@ def ingest_trip(
             if trip is None:
                 raise
     response.status_code = 200
-    device.last_seen_at = datetime.now(UTC)
+    update_last_seen(device, source)
     session.commit()
     return to_result(session, trip, duplicate=True)
+
+
+@router.post("", status_code=201)
+def ingest_trip(
+    data: TripIngest,
+    device: Annotated[Device, Depends(get_device_by_token)],
+    session: Annotated[Session, Depends(get_session)],
+    response: Response,
+) -> TripIngestResult:
+    return store_trip(session, device, data, "device", response)
+
+
+@router.post("/import", status_code=201, dependencies=[Depends(require_role("mechanic", "admin"))])
+def import_trip(
+    body: Annotated[bytes, Depends(read_body)],
+    session: Annotated[Session, Depends(get_session)],
+    response: Response,
+    content_type: Annotated[str, Header()] = "",
+) -> TripIngestResult:
+    data, source = parse_trip(body, content_type)
+    device = session.scalar(select(Device).where(Device.device_id == data.device_id))
+    if device is None:
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("body", "device_id"),
+                    "type": "unknown_device",
+                    "msg": f"Device {data.device_id} is not registered.",
+                }
+            ]
+        )
+    return store_trip(session, device, data, source, response)
