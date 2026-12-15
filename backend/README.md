@@ -1,0 +1,161 @@
+# DriveSense Backend
+
+API w FastAPI + PostgreSQL. Ten plik mówi, jak uruchomić backend z danymi demo i jak korzystać z niego we frontendzie. Nie trzeba znać Pythona, wystarczy włączony Docker Desktop.
+
+Dokładny opis pól każdego endpointu jest w kontrakcie [`docs/api/openapi.yaml`](../docs/api/openapi.yaml). Najwygodniej przeglądać go w Swaggerze: po uruchomieniu API otwórz <http://localhost:8000/contract>.
+
+## Szybki start
+
+Wszystkie komendy uruchamiaj z katalogu głównego repozytorium.
+
+1. Skopiuj konfigurację (tylko za pierwszym razem):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Uzupełnij `.env`:
+   - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`: dowolne, ale tylko z liter i cyfr. Te same wartości wpisz w `DATABASE_URL` (host `postgres` zostaw bez zmian). Ustaw je przed pierwszym uruchomieniem, bo baza zapamiętuje je przy tworzeniu,
+   - `JWT_SECRET`: dowolny losowy ciąg, co najmniej 32 znaki, inaczej API nie wystartuje,
+   - `SEED_DRIVER_PASSWORD`, `SEED_MECHANIC_PASSWORD`, `SEED_ADMIN_PASSWORD`: hasła kont demo, 12-128 znaków. Przykładowe są celowo za krótkie i seed je odrzuci,
+   - `COOKIE_SECURE=false` zostaw bez zmian.
+
+   Wartość ze znakiem `$` lub `#` wpisz w apostrofach, np. `'moje$dlugie-haslo'`, bo inaczej Docker Compose może ją uciąć.
+
+3. Uruchom API i bazę, utwórz tabele i wgraj dane demo:
+
+   ```bash
+   docker compose up -d --build
+   docker compose exec api alembic upgrade head
+   docker compose exec api python -m app.db.seed
+   ```
+
+4. Sprawdź, czy działa: <http://localhost:8000/health> zwraca `{"status":"ok"}`. Potem wypróbuj API w Swaggerze:
+   - <http://localhost:8000/contract> pokazuje cały plan API, także to, czego backend [jeszcze nie ma](#czego-jeszcze-nie-ma),
+   - <http://localhost:8000/docs> pokazuje tylko to, co już działa.
+
+   W obu najpierw wykonaj `POST /auth/login` („Try it out”), skopiuj `access_token`, kliknij „Authorize” i wklej go w polu `BearerAuth`.
+
+Na co dzień wystarczy `docker compose up -d`. Po pobraniu zmian z `main` dopisz do `.env` nowe zmienne z `.env.example` i powtórz krok 3.
+
+## Konta i dane demo
+
+| Konto | Hasło z `.env` | Co widzi |
+| --- | --- | --- |
+| `driver@example.com` | `SEED_DRIVER_PASSWORD` | tylko swój pojazd i jego trasy |
+| `mechanic@example.com` | `SEED_MECHANIC_PASSWORD` | wszystkie pojazdy i trasy |
+| `admin@example.com` | `SEED_ADMIN_PASSWORD` | wszystko, także urządzenia |
+
+Seed dodaje też pojazd kierowcy, urządzenie `ESP32`, katalog kodów DTC i dwie trasy po 300 próbek: zdrową oraz z usterką `P0115` ([opis tras](../data/trips/README.md)).
+
+## Jak połączyć frontend
+
+W katalogu `frontend/` uruchom `npm ci` (za pierwszym razem), a potem `npm run dev`. Panel jest na <http://localhost:5173>. Vite przekazuje zapytania `/api` na `localhost:8000`, więc używaj adresów względnych, np. `/api/v1/trips`. Backend nie ma włączonego CORS, dlatego wywołanie `http://localhost:8000` wprost z kodu strony przeglądarka zablokuje.
+
+Hooki i typy są wygenerowane z kontraktu w `frontend/src/api/generated` (opis w [frontend/README.md](../frontend/README.md)). Nie dodają jeszcze same nagłówka `Authorization`, zajmie się tym PZ-200. Do tego czasu przekaż go ręcznie:
+
+```ts
+useListTrips(undefined, {
+  request: { headers: { Authorization: `Bearer ${token}` } },
+})
+```
+
+### Logowanie
+
+1. `POST /api/v1/auth/login` z `{"email": "...", "password": "..."}` zwraca `access_token`. Backend ustawia też ciasteczko `refresh_token`, którego JavaScript nie widzi.
+2. Do każdego następnego zapytania dodaj nagłówek `Authorization: Bearer <access_token>`.
+3. `GET /api/v1/users/me` zwraca zalogowanego użytkownika i jego rolę: `driver`, `mechanic` albo `admin`.
+4. `access_token` działa 15 minut. Gdy zapytanie spoza `/auth/` zwróci 401, wywołaj `POST /api/v1/auth/refresh` (bez treści, ciasteczko wyśle się samo) i powtórz je **raz** z nowym tokenem. Tak samo odzyskasz sesję po odświeżeniu strony.
+5. Jeśli `refresh` też zwróci 401, pokaż ekran logowania. Sesja trwa najwyżej 7 dni od zalogowania.
+6. `POST /api/v1/auth/logout` usuwa ciasteczko. `access_token` usuń z pamięci aplikacji sam.
+
+### Co już działa
+
+Adresy zaczynają się od `/api/v1`.
+
+| Endpoint | Kto | Uwagi |
+| --- | --- | --- |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout` | każdy | bez nagłówka `Authorization` |
+| `GET /users/me` | zalogowany | |
+| `GET /vehicles`, `GET /vehicles/{id}` | zalogowany | kierowca widzi tylko swoje |
+| `POST /vehicles`, `PATCH /vehicles/{id}` | admin | |
+| `GET /devices`, `GET /devices/{id}`, `POST /devices`, `PATCH /devices/{id}` | admin | `{id}` to liczba z pola `id`, nie `device_id`; `POST /devices` zwraca też `token`, widoczny tylko w tej odpowiedzi |
+| `POST /devices/{id}/token` | admin | nowy token urządzenia, widoczny tylko w tej odpowiedzi |
+| `GET /trips`, `GET /trips/{id}` | zalogowany | od najnowszej; filtr `?vehicle_id=`; kierowca widzi tylko swoje |
+| `GET /trips/{id}/telemetry` | jak trasa | dane do wykresów; `?max_points=100` zwróci najwyżej 100 próbek |
+| `GET /dtc`, `GET /dtc/{code}` | zalogowany | filtr `?severity=`; pole `mechanic_advice` dostają tylko mechanik i admin |
+| `POST /trips` | ESP32 | wymaga nagłówka `X-Device-Token`, frontend go nie używa |
+
+Listy przyjmują `?limit=` (domyślnie 50, najwyżej 200) i `?offset=`, a zwracają `{"total", "limit", "offset", "items"}`. Daty są w UTC.
+
+### Czego jeszcze nie ma
+
+Te endpointy są w kontrakcie i mają wygenerowane hooki, ale backend ich nie obsługuje i zwróci 404 albo 405:
+
+- `POST /auth/register`,
+- `GET /users`, `POST /users`, `GET /users/{id}`, `PATCH /users/{id}`,
+- `POST /trips/import`.
+
+`GET /trips/{id}/health` istnieje, ale zawsze zwraca 404, bo raportów Health Score jeszcze nie liczymy. Pokaż wtedy „brak raportu”, a nie błąd.
+
+### Błędy
+
+Każdy błąd obsłużony przez API ma ten sam kształt:
+
+```json
+{
+  "status": 422,
+  "instance": "/api/v1/auth/login",
+  "type": "urn:drivesense:problem:validation",
+  "title": "Validation failed",
+  "detail": "One or more fields are invalid.",
+  "errors": [{ "field": "password", "code": "missing", "message": "Field required" }]
+}
+```
+
+`errors` jest tylko przy 422 i wskazuje pola formularza. Nieoczekiwany błąd serwera (500) nie ma tego kształtu.
+
+| Kod | Znaczenie |
+| --- | --- |
+| 400 | treść zapytania nie jest poprawnym JSON-em |
+| 401 | zły e-mail lub hasło albo brak ważnego tokenu |
+| 403 | ta rola nie ma dostępu |
+| 404 | nie istnieje albo należy do innego kierowcy |
+| 409 | taki VIN lub `device_id` już jest |
+| 422 | niepoprawne pola |
+
+## Więcej o seedzie
+
+- Nie uruchamia się sam. Można go wywołać ponownie: dodaje tylko brakujące dane i odświeża katalog DTC.
+- Nie zmienia istniejących kont, więc nowe hasło w `.env` nie zadziała dla konta, które już jest w bazie.
+- Przy tworzeniu `ESP32` wypisuje token urządzenia. Widać go tylko raz i jest potrzebny tylko do wysyłania tras z ESP32.
+- Jeśli `ESP32` było już w bazie bez pojazdu, przypisze mu pojazd demo. Jeśli należy do innego pojazdu, przerwie pracę i niczego nie zapisze.
+
+## Gdy coś nie działa
+
+| Objaw | Co zrobić |
+| --- | --- |
+| API nie startuje, w logach `jwt_secret` | ustaw `JWT_SECRET` na co najmniej 32 znaki, potem `docker compose up -d` |
+| w logach `password authentication failed` | przywróć poprzednie `POSTGRES_*` i `DATABASE_URL` albo zacznij od czystej bazy |
+| seed kończy się błędem `seed_..._password` | popraw hasła w `.env`, potem `docker compose up -d` i seed jeszcze raz |
+| błąd 500, w logach `relation ... does not exist` | `docker compose exec api alembic upgrade head` |
+| 401 przy logowaniu na konto demo | uruchom seed; jeśli konto powstało ze starym hasłem, zacznij od czystej bazy |
+| nie wiadomo, co się stało | `docker compose logs api` |
+
+Czysta baza: uruchom poniższą komendę i powtórz krok 3 szybkiego startu. **To kasuje wszystkie lokalne dane:**
+
+```bash
+docker compose down -v
+```
+
+## Dla osób zmieniających backend
+
+Wymaga Pythona 3.12+:
+
+```bash
+cd backend
+pip install -e ".[dev]"
+python -m pytest -q
+ruff check .
+ruff format --check .
+```

@@ -32,6 +32,8 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - ./data/trips:/data/trips:ro
+      - ./docs/api:/docs/api:ro
     depends_on:
       postgres:
         condition: service_healthy

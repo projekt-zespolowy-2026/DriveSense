@@ -2,6 +2,12 @@
 
 `openapi.yaml` (OpenAPI 3.1) to wspólne źródło prawdy dla backendu i frontendu. Zasady zmian: [contract-versioning.md](../adr/contract-versioning.md), plan: [PLAN.md](../PLAN.md).
 
+## Podgląd w Swaggerze
+
+Przy uruchomionym API cały kontrakt jest na <http://localhost:8000/contract>. Przycisk „Try it out” wysyła prawdziwe zapytania do lokalnego API. Operacje, których backend jeszcze nie ma, zwrócą 404 albo 405.
+
+Strona <http://localhost:8000/docs> powstaje z kodu, więc pokazuje tylko to, co już działa. W razie różnic obowiązuje `openapi.yaml`.
+
 ## Walidacja
 
 Z katalogu głównego repozytorium (wymaga Node.js 18+):
