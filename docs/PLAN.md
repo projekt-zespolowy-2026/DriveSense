@@ -299,7 +299,7 @@ docker compose up --build
 - `.env` nie trafia do repozytorium; zmiany zmiennych opisujemy w `.env.example`.
 - Reset bazy: `docker compose down -v`.
 - Migracje: `docker compose exec api alembic upgrade head`.
-- Seed demo: skrypt ładujący użytkowników, pojazdy i fixture'y tras.
+- Seed demo (użytkownicy, pojazd, urządzenie, fixture'y tras): `docker compose exec api python -m app.db.seed` po migracjach, szczegóły w [backend/README.md](../backend/README.md).
 
 ---
 
