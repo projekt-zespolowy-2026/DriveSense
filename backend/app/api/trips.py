@@ -10,7 +10,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser, get_current_user, get_device_by_token
 from app.db.session import get_session
 from app.models import Device, DtcCatalog, TelemetrySample, Trip, TripDtc, Vehicle
-from app.schemas.trip import TelemetryResponse, TripIngestResult, TripList, TripResponse
+from app.schemas.trip import (
+    TelemetryResponse,
+    TripIngestResult,
+    TripList,
+    TripResponse,
+    TripSource,
+)
 from app.schemas.trip_ingest import TripIngest
 
 router = APIRouter(prefix="/trips", tags=["trips"])
@@ -61,14 +67,14 @@ def check_dtc_codes(session: Session, codes: list[str]) -> None:
         raise RequestValidationError(errors)
 
 
-def save_trip(session: Session, device: Device, data: TripIngest) -> Trip:
+def save_trip(session: Session, device: Device, data: TripIngest, source: TripSource) -> Trip:
     trip = Trip(
         device_id=device.device_id,
         vehicle_id=device.vehicle_id,
         vin=data.vin,
         start_time=data.start_time,
         end_time=data.end_time,
-        source="device",
+        source=source,
     )
     session.add(trip)
     session.flush()  # wykonuje INSERT w bazie żeby dostać trip.id, ale nie zatwierdza transakcji
@@ -76,8 +82,6 @@ def save_trip(session: Session, device: Device, data: TripIngest) -> Trip:
         TelemetrySample(trip_id=trip.id, **sample.model_dump()) for sample in data.telemetry
     )
     session.add_all(TripDtc(trip_id=trip.id, dtc_code=code) for code in data.dtc_codes)
-    device.last_seen_at = datetime.now(UTC)
-    session.commit()
     return trip
 
 
@@ -182,7 +186,10 @@ def ingest_trip(
     if trip is None:
         check_dtc_codes(session, data.dtc_codes)
         try:
-            return to_result(session, save_trip(session, device, data), duplicate=False)
+            trip = save_trip(session, device, data, "device")
+            device.last_seen_at = datetime.now(UTC)
+            session.commit()
+            return to_result(session, trip, duplicate=False)
         except IntegrityError:
             # baza odrzuciła duplikat, który pojawił się po find_trip
             session.rollback()

@@ -1,15 +1,21 @@
-# Dane demo, uruchamiane ręcznie po migracjach: python -m app.db.seed
+# uruchamiane ręcznie po migracjach: python -m app.db.seed
+from pathlib import Path
+
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.trips import check_device_identity, check_dtc_codes, find_trip, save_trip
 from app.core.security import generate_device_token, hash_device_token, hash_password
+from app.db.dtc_seed import load_dtc_catalog
 from app.db.session import SessionLocal
 from app.models import Device, User, Vehicle
+from app.schemas.trip_ingest import TripIngest
 from app.validation.fixtures import CANONICAL_FIXTURES
 
 FIXTURE = CANONICAL_FIXTURES["trip_healthy.json"]
+TRIPS_DIR = Path(__file__).resolve().parents[3] / "data" / "trips"
 
 
 class SeedSettings(BaseSettings):
@@ -32,6 +38,19 @@ def get_or_create_user(session: Session, role: str, password: SecretStr) -> User
     return user
 
 
+def import_trips(session: Session, device: Device) -> None:
+    for entry in load_dtc_catalog():
+        session.merge(entry)
+    session.flush()
+
+    for name in CANONICAL_FIXTURES:
+        data = TripIngest.model_validate_json((TRIPS_DIR / name).read_text(encoding="utf-8"))
+        check_device_identity(session, device, data)
+        if find_trip(session, data.device_id, data.start_time) is None:
+            check_dtc_codes(session, data.dtc_codes)
+            save_trip(session, device, data, "import_json")
+
+
 def seed(session: Session, passwords: SeedSettings) -> str | None:
     driver = get_or_create_user(session, "driver", passwords.seed_driver_password)
     get_or_create_user(session, "mechanic", passwords.seed_mechanic_password)
@@ -46,12 +65,17 @@ def seed(session: Session, passwords: SeedSettings) -> str | None:
         session.flush()
 
     device_id = FIXTURE["device_id"]
-    if session.scalar(select(Device).where(Device.device_id == device_id)) is not None:
-        return None
-    token = generate_device_token()
-    session.add(
-        Device(device_id=device_id, vehicle_id=vehicle.id, token_hash=hash_device_token(token))
-    )
+    device = session.scalar(select(Device).where(Device.device_id == device_id))
+    token = None
+    if device is None:
+        token = generate_device_token()
+        device = Device(
+            device_id=device_id, vehicle_id=vehicle.id, token_hash=hash_device_token(token)
+        )
+        session.add(device)
+        session.flush()
+
+    import_trips(session, device)
     return token
 
 
@@ -60,7 +84,7 @@ def main() -> None:
     with SessionLocal.begin() as session:
         token = seed(session, passwords)
 
-    print("Dane demo gotowe. Istniejące konta, pojazd i urządzenie pozostały bez zmian.")
+    print("Dane demo gotowe. Istniejące konta, pojazd, urządzenie i trasy pozostały bez zmian.")
     if token is None:
         print("Urządzenie już istniało. Nowy token: POST /api/v1/devices/{id}/token (admin).")
     else:
