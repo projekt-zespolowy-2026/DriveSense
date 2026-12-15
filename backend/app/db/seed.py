@@ -74,6 +74,8 @@ def seed(session: Session, passwords: SeedSettings) -> str | None:
         )
         session.add(device)
         session.flush()
+    elif device.vehicle_id is None:
+        device.vehicle_id = vehicle.id
 
     import_trips(session, device)
     return token
@@ -84,7 +86,7 @@ def main() -> None:
     with SessionLocal.begin() as session:
         token = seed(session, passwords)
 
-    print("Dane demo gotowe. Istniejące konta, pojazd, urządzenie i trasy pozostały bez zmian.")
+    print("Dane demo gotowe.")
     if token is None:
         print("Urządzenie już istniało. Nowy token: POST /api/v1/devices/{id}/token (admin).")
     else:

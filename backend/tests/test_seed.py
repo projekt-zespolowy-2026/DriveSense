@@ -1,6 +1,7 @@
 # pytest backend/tests/test_seed.py -v
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -117,6 +118,29 @@ def test_existing_device_still_gets_missing_trips(session):
     assert seed(session, make_settings()) is None
 
     assert count(session, Trip) == 2
+
+
+def test_existing_device_without_vehicle_gets_demo_vehicle(session):
+    session.add(Device(device_id="ESP32", token_hash=hash_device_token("old")))
+    session.flush()
+
+    assert seed(session, make_settings()) is None
+
+    device = session.scalar(select(Device))
+    assert device.vehicle_id == session.scalar(select(Vehicle.id))
+    assert device.token_hash == hash_device_token("old")
+    assert count(session, Trip) == 2
+
+
+def test_device_of_another_vehicle_is_rejected(session):
+    session.add(Vehicle(id=50, vin="WVGZZZ1TZ6W000001", make="VW", model="Golf", year=2010))
+    session.add(Device(device_id="ESP32", vehicle_id=50, token_hash=hash_device_token("old")))
+    session.flush()
+
+    with pytest.raises(HTTPException, match="vin does not match"):
+        seed(session, make_settings())
+
+    assert count(session, Trip) == 0
 
 
 def test_second_run_changes_nothing(session):
