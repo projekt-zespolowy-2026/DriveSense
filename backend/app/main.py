@@ -1,8 +1,14 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import FileResponse, HTMLResponse
 
 from app.api import auth, devices, dtc, trips, users, vehicles
 from app.api.errors import register_error_handlers
 from app.core.config import settings
+
+CONTRACT_FILE = Path(__file__).resolve().parents[2] / "docs" / "api" / "openapi.yaml"
 
 app = FastAPI(title=settings.app_name)
 register_error_handlers(app)
@@ -17,3 +23,13 @@ app.include_router(trips.router, prefix="/api/v1")
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/contract", include_in_schema=False)
+def contract_swagger() -> HTMLResponse:
+    return get_swagger_ui_html(openapi_url="/contract/openapi.yaml", title=settings.app_name)
+
+
+@app.get("/contract/openapi.yaml", include_in_schema=False)
+def contract_file() -> FileResponse:
+    return FileResponse(CONTRACT_FILE, media_type="application/yaml")
