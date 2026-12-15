@@ -52,13 +52,9 @@ Seed dodaje też pojazd kierowcy, urządzenie `ESP32`, katalog kodów DTC i dwie
 
 W katalogu `frontend/` uruchom `npm ci` (za pierwszym razem), a potem `npm run dev`. Panel jest na <http://localhost:5173>. Vite przekazuje zapytania `/api` na `localhost:8000`, więc używaj adresów względnych, np. `/api/v1/trips`. Backend nie ma włączonego CORS, dlatego wywołanie `http://localhost:8000` wprost z kodu strony przeglądarka zablokuje.
 
-Hooki i typy są wygenerowane z kontraktu w `frontend/src/api/generated` (opis w [frontend/README.md](../frontend/README.md)). Nie dodają jeszcze same nagłówka `Authorization`, zajmie się tym PZ-200. Do tego czasu przekaż go ręcznie:
+Hooki i typy są wygenerowane z kontraktu w `frontend/src/api/generated` (opis w [frontend/README.md](../frontend/README.md)). Po zalogowaniu same dodają nagłówek `Authorization` i odświeżają sesję.
 
-```ts
-useListTrips(undefined, {
-  request: { headers: { Authorization: `Bearer ${token}` } },
-})
-```
+Wyjątek: wygenerowane `importTrip` zamienia CSV na tekst JSON i nie ustawia `Content-Type`, więc backend odrzuci taki plik. Trasę z pliku wyślij przez `apiFetch` z `frontend/src/api/mutator.ts`: plik jako `body` i nagłówek `Content-Type: text/csv` albo `application/json`.
 
 ### Logowanie
 
@@ -119,7 +115,7 @@ Każdy błąd obsłużony przez API ma ten sam kształt:
 | --- | --- |
 | 400 | treść zapytania nie jest poprawnym JSON-em, a przy imporcie trasy także poprawnym CSV |
 | 401 | zły e-mail lub hasło albo brak ważnego tokenu |
-| 403 | ta rola nie ma dostępu |
+| 403 | ta rola nie ma dostępu, a przy trasach także: urządzenie bez pojazdu albo VIN innego pojazdu |
 | 404 | nie istnieje albo należy do innego kierowcy |
 | 409 | taki VIN lub `device_id` już jest |
 | 415 | tylko import trasy: `Content-Type` inny niż `application/json` i `text/csv` |

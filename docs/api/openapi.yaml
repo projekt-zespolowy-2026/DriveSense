@@ -676,6 +676,8 @@ paths:
         na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
         Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
         `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
+        Ucięty plik jest odrzucany (422): ostatnia próbka może być najwyżej 5 sekund
+        przed `end_time`.
 
         **Rola:** mechanic, admin.
       requestBody:
@@ -692,8 +694,8 @@ paths:
                 potem po jednym wierszu na próbkę.
             example: |
               device_id,vin,start_time,end_time,dtc_codes,t,rpm,speed,coolant_temp,load
-              ESP32,WVGZZZ1TZ6W121203,2026-11-02T11:01:40Z,2026-11-02T11:06:40Z,P0115,0,0,0,42,0
-              ESP32,WVGZZZ1TZ6W121203,2026-11-02T11:01:40Z,2026-11-02T11:06:40Z,P0115,1,237,0,42,96
+              ESP32,WVGZZZ1TZ6W121203,2026-11-03T11:01:40Z,2026-11-03T11:01:42Z,P0115,0,0,0,42,0
+              ESP32,WVGZZZ1TZ6W121203,2026-11-03T11:01:40Z,2026-11-03T11:01:42Z,P0115,1,237,0,42,96
       responses:
         "200":
           description: "Trasa już istniała, nic nie zapisano (`duplicate: true`)."

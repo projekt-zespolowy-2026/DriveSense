@@ -175,6 +175,11 @@ def get_trip_health(
     raise HTTPException(404, f"Trip {trip_id} has no health report yet.")
 
 
+def update_last_seen(device: Device, source: TripSource) -> None:
+    if source == "device":  # przy imporcie plik wgrywa człowiek, urządzenie się nie łączy
+        device.last_seen_at = datetime.now(UTC)
+
+
 # wspólne dla urządzenia i importu: nowa trasa daje 201, już zapisana 200
 def store_trip(
     session: Session, device: Device, data: TripIngest, source: TripSource, response: Response
@@ -185,6 +190,7 @@ def store_trip(
         check_dtc_codes(session, data.dtc_codes)
         try:
             trip = save_trip(session, device, data, source)
+            update_last_seen(device, source)
             session.commit()
             return to_result(session, trip, duplicate=False)
         except IntegrityError:
@@ -194,6 +200,8 @@ def store_trip(
             if trip is None:
                 raise
     response.status_code = 200
+    update_last_seen(device, source)
+    session.commit()
     return to_result(session, trip, duplicate=True)
 
 
@@ -204,10 +212,7 @@ def ingest_trip(
     session: Annotated[Session, Depends(get_session)],
     response: Response,
 ) -> TripIngestResult:
-    result = store_trip(session, device, data, "device", response)
-    device.last_seen_at = datetime.now(UTC)
-    session.commit()
-    return result
+    return store_trip(session, device, data, "device", response)
 
 
 @router.post("/import", status_code=201, dependencies=[Depends(require_role("mechanic", "admin"))])

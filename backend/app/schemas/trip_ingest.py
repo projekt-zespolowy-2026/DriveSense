@@ -1,6 +1,6 @@
 import re
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import (
     AwareDatetime,
@@ -11,8 +11,11 @@ from pydantic import (
     field_validator,
 )
 
+from app.schemas.vehicle import NO_NUL
+
 VIN_PATTERN = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 DTC_PATTERN = re.compile(r"^P[0-9]{4}$")
+DATE_START = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class TelemetrySample(BaseModel):
@@ -26,7 +29,7 @@ class TelemetrySample(BaseModel):
 class TripIngest(BaseModel):
     device_id: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=NO_NUL),
     ]
     vin: Annotated[str, StringConstraints(pattern=VIN_PATTERN)] | None = None
     start_time: AwareDatetime
@@ -47,6 +50,14 @@ class TripIngest(BaseModel):
             msg = "dtc_codes must not contain duplicates"
             raise ValueError(msg)
         return codes
+
+    @field_validator("start_time", "end_time", mode="before")
+    @classmethod
+    def reject_number_as_date(cls, value: Any) -> Any:
+        if not isinstance(value, datetime) and not DATE_START.match(str(value)):
+            msg = "timestamp must be an ISO 8601 date, e.g. 2026-11-01T11:00:00Z"
+            raise ValueError(msg)
+        return value
 
     @field_validator("start_time", "end_time")
     @classmethod

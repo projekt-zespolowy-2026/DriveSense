@@ -196,6 +196,7 @@ def test_parallel_upload_returns_stored_trip(client, session, monkeypatch):
 
 
 def last_seen(session):
+    session.rollback()
     return session.scalar(select(Device.last_seen_at).where(Device.device_id == "ESP32"))
 
 
@@ -303,10 +304,22 @@ def test_import_accepts_old_trip_of_revoked_device(client):
         ({"device_id": "NOPE"}, 422, "device_id"),
         ({"dtc_codes": ["P9999"]}, 422, "dtc_codes[0]"),
         ({"telemetry": []}, 422, "telemetry"),
+        ({"device_id": "A\x00B"}, 422, "device_id"),
+        ({"start_time": 2026}, 422, "start_time"),
+        ({"end_time": "2026-11-02T11:06:45Z"}, 422, "telemetry"),
         ({"device_id": "FREE"}, 403, None),
         ({"vin": "WVGZZZ1TZ6W999999"}, 403, None),
     ],
-    ids=["unknown device", "unknown dtc", "no samples", "no vehicle", "other vin"],
+    ids=[
+        "unknown device",
+        "unknown dtc",
+        "no samples",
+        "nul",
+        "number as date",
+        "cut file",
+        "no vehicle",
+        "other vin",
+    ],
 )
 def test_rejected_import_saves_nothing(client, session, changes, status, field):
     response = import_json(client, **changes)
@@ -344,9 +357,8 @@ def csv_body(*rows):
     return "\n".join([header, *rows]).encode()
 
 
-def csv_row(t=0, device_id="ESP32", vin=VIN, codes="", load="0"):
-    times = "2026-11-01T11:00:00Z,2026-11-01T11:00:01Z"
-    return f"{device_id},{vin},{times},{codes},{t},800,10,-40,{load}"
+def csv_row(t=0, device_id="ESP32", vin=VIN, codes="", load="0", start="2026-11-01T11:00:00Z"):
+    return f"{device_id},{vin},{start},2026-11-01T11:00:01Z,{codes},{t},800,10,-40,{load}"
 
 
 @pytest.mark.parametrize("content_type", ["text/csv", "Text/CSV; charset=utf-8"])
@@ -362,13 +374,56 @@ def test_csv_import_saves_same_samples_as_json_fixture(client, session, content_
 
 
 def test_csv_import_of_stored_trip_is_duplicate(client, session):
-    import_json(client)
+    assert import_csv(client).status_code == 201
 
     response = import_csv(client)
 
     assert response.status_code == 200
     assert response.json()["duplicate"] is True
-    assert count(session, TelemetrySample) == 300
+    assert count(session, TelemetrySample) == 30
+
+
+def test_example_csv_does_not_block_full_json_trip(client):
+    import_csv(client)
+
+    assert import_json(client).status_code == 201
+
+
+def test_json_import_accepts_bom(client):
+    body = b"\xef\xbb\xbf" + (FIXTURES / "trip_healthy.json").read_bytes()
+
+    assert import_csv(client, body, "application/json").status_code == 201
+
+
+@pytest.mark.parametrize(("rows", "status"), [(26, 201), (25, 422)])
+def test_cut_csv_is_rejected(client, session, rows, status):
+    lines = CSV_FILE.read_bytes().splitlines(keepends=True)
+
+    response = import_csv(client, b"".join(lines[: rows + 1]))
+
+    assert response.status_code == status
+    assert count(session, Trip) == (1 if status == 201 else 0)
+
+
+@pytest.mark.parametrize(
+    ("column", "old", "new"),
+    [
+        ("device_id", b"ESP32", b"ESP33"),
+        ("vin", b"W121203", b"W121204"),
+        ("start_time", b"11:01:40Z", b"11:01:41Z"),
+        ("end_time", b"11:02:10Z", b"11:02:11Z"),
+        ("dtc_codes", b"P0115", b"P0116"),
+    ],
+)
+def test_csv_rows_must_describe_one_trip(client, session, column, old, new):
+    head, last = CSV_FILE.read_bytes().rstrip().rsplit(b"\n", 1)
+
+    response = import_csv(client, head + b"\n" + last.replace(old, new))
+
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == column
+    assert response.json()["errors"][0]["code"] == "inconsistent_trip_metadata"
+    assert count(session, Trip) == 0
 
 
 def test_csv_import_reads_many_codes_and_empty_vin(client):
@@ -419,8 +474,18 @@ def test_broken_csv_gives_400(client, session, body):
         ([csv_row(0), csv_row(2)], "telemetry"),
         ([csv_row(0), csv_row(1, device_id="FREE")], "device_id"),
         ([csv_row(0, device_id="NOPE")], "device_id"),
+        ([csv_row(0, start="2026")], "start_time"),
+        ([csv_row(0, start="46327.4583")], "start_time"),
     ],
-    ids=["bad value", "empty value", "gap in t", "two trips", "unknown device"],
+    ids=[
+        "bad value",
+        "empty value",
+        "gap in t",
+        "two trips",
+        "unknown device",
+        "year only",
+        "excel date",
+    ],
 )
 def test_invalid_csv_values_give_422(client, session, rows, field):
     response = import_csv(client, csv_body(*rows))

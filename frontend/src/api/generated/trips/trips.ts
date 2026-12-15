@@ -340,6 +340,8 @@ export const getImportTripUrl = () => {
  * na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
  * Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
  * `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
+ * Ucięty plik jest odrzucany (422): ostatnia próbka może być najwyżej 5 sekund
+ * przed `end_time`.
  *
  * **Rola:** mechanic, admin.
  * @summary Import trasy z pliku JSON lub CSV
@@ -399,6 +401,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
  * Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
  * `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
+ * Ucięty plik jest odrzucany (422): ostatnia próbka może być najwyżej 5 sekund
+ * przed `end_time`.
  *
  * **Rola:** mechanic, admin.
  * @summary Import trasy z pliku JSON lub CSV

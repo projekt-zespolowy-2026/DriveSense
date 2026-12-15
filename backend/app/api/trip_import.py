@@ -1,5 +1,6 @@
 import csv
 import io
+from codecs import BOM_UTF8
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -11,6 +12,7 @@ from app.schemas.trip_ingest import TripIngest
 
 TRIP_COLUMNS = ["device_id", "vin", "start_time", "end_time", "dtc_codes"]
 SAMPLE_COLUMNS = ["t", "rpm", "speed", "coolant_temp", "load"]
+MAX_MISSING_SECONDS = 5
 
 
 async def read_body(request: Request) -> bytes:
@@ -21,19 +23,38 @@ def parse_trip(body: bytes, content_type: str) -> tuple[TripIngest, TripSource]:
     media_type = content_type.split(";")[0].strip().lower()
     if media_type not in ("application/json", "text/csv"):
         raise HTTPException(415, "Content-Type must be application/json or text/csv.")
+    body = body.removeprefix(BOM_UTF8)
     try:
         if media_type == "text/csv":
-            return TripIngest.model_validate(read_csv(body)), "import_csv"
-        return TripIngest.model_validate_json(body), "import_json"
+            data, source = TripIngest.model_validate(read_csv(body)), "import_csv"
+        else:
+            data, source = TripIngest.model_validate_json(body), "import_json"
     except ValidationError as error:
         raise RequestValidationError(
             [{**item, "loc": ("body", *item["loc"])} for item in error.errors()]
         ) from None
+    check_complete(data)
+    return data, source
+
+
+def check_complete(data: TripIngest) -> None:
+    duration = (data.end_time - data.start_time).total_seconds()
+    last_sample = data.telemetry[-1].t
+    if duration - last_sample > MAX_MISSING_SECONDS:
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("body", "telemetry"),
+                    "type": "incomplete_telemetry",
+                    "msg": f"Last sample is at {last_sample} s, but the trip lasts {duration:g} s.",
+                }
+            ]
+        )
 
 
 def read_csv(body: bytes) -> dict[str, Any]:
     try:
-        reader = csv.DictReader(io.StringIO(body.decode("utf-8-sig"), newline=""), strict=True)
+        reader = csv.DictReader(io.StringIO(body.decode("utf-8"), newline=""), strict=True)
         header = reader.fieldnames
         rows = list(reader)
     except (UnicodeDecodeError, csv.Error):
