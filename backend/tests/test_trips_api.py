@@ -249,6 +249,82 @@ def stored_trips(client, session):
     )
 
 
+def import_json(client, role="mechanic", headers=None, **changes):
+    if headers is None:
+        headers = {"Authorization": f"Bearer {create_access_token(1, role)}"}
+    payload = json.loads((FIXTURES / "trip_fault_p0115.json").read_text(encoding="utf-8"))
+    return client.post(f"{URL}/import", headers=headers, json=payload | changes)
+
+
+@pytest.mark.parametrize("role", ["mechanic", "admin"])
+def test_import_saves_whole_trip(client, session, role):
+    response = import_json(client, role)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["duplicate"] is False
+    assert body["trip"]["source"] == "import_json"
+    assert body["trip"]["vehicle_id"] == 1
+    assert body["trip"]["dtc_codes"] == ["P0115"]
+    assert count(session, TelemetrySample) == 300
+    assert last_seen(session) is None
+
+
+def test_second_import_returns_stored_trip(client, session):
+    first = import_json(client)
+
+    second = import_json(client)
+
+    assert second.status_code == 200
+    assert second.json() == first.json() | {"duplicate": True}
+    assert count(session, Trip) == 1
+
+
+def test_import_of_trip_sent_by_device_keeps_the_original(client, session):
+    send(client)
+
+    response = import_json(
+        client, start_time="2026-11-01T11:00:00Z", end_time="2026-11-01T11:05:00Z"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["duplicate"] is True
+    assert response.json()["trip"]["source"] == "device"
+    assert count(session, Trip) == 1
+
+
+def test_import_accepts_old_trip_of_revoked_device(client):
+    assert import_json(client, device_id="OLD").status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("changes", "status", "field"),
+    [
+        ({"device_id": "NOPE"}, 422, "device_id"),
+        ({"dtc_codes": ["P9999"]}, 422, "dtc_codes[0]"),
+        ({"device_id": "FREE"}, 403, None),
+        ({"vin": "WVGZZZ1TZ6W999999"}, 403, None),
+    ],
+    ids=["unknown device", "unknown dtc", "no vehicle", "other vin"],
+)
+def test_rejected_import_saves_nothing(client, session, changes, status, field):
+    response = import_json(client, **changes)
+
+    assert response.status_code == status
+    if field is not None:
+        assert response.json()["errors"][0]["field"] == field
+    assert count(session, Trip) == 0
+
+
+def test_import_is_forbidden_for_driver(client):
+    assert import_json(client, "driver").status_code == 403
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-Device-Token": "good"}], ids=["none", "device"])
+def test_import_without_user_token_gives_401(client, headers):
+    assert import_json(client, headers=headers).status_code == 401
+
+
 def days(response):
     return [item["start_time"][8:10] for item in response.json()["items"]]
 

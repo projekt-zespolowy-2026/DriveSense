@@ -84,6 +84,7 @@ Adresy zaczynają się od `/api/v1`.
 | `GET /trips`, `GET /trips/{id}` | zalogowany | od najnowszej; filtr `?vehicle_id=`; kierowca widzi tylko swoje |
 | `GET /trips/{id}/telemetry` | jak trasa | dane do wykresów; `?max_points=100` zwróci najwyżej 100 próbek |
 | `GET /dtc`, `GET /dtc/{code}` | zalogowany | filtr `?severity=`; pole `mechanic_advice` dostają tylko mechanik i admin |
+| `POST /trips/import` | mechanik, admin | na razie tylko JSON (format jak w `data/trips/*.json`), CSV jeszcze nie działa; 201 to nowa trasa, 200 to trasa już zapisana |
 | `POST /trips` | ESP32 | wymaga nagłówka `X-Device-Token`, frontend go nie używa |
 
 Listy przyjmują `?limit=` (domyślnie 50, najwyżej 200) i `?offset=`, a zwracają `{"total", "limit", "offset", "items"}`. Daty są w UTC.
@@ -93,8 +94,7 @@ Listy przyjmują `?limit=` (domyślnie 50, najwyżej 200) i `?offset=`, a zwraca
 Te endpointy są w kontrakcie i mają wygenerowane hooki, ale backend ich nie obsługuje i zwróci 404 albo 405:
 
 - `POST /auth/register`,
-- `GET /users`, `POST /users`, `GET /users/{id}`, `PATCH /users/{id}`,
-- `POST /trips/import`.
+- `GET /users`, `POST /users`, `GET /users/{id}`, `PATCH /users/{id}`.
 
 `GET /trips/{id}/health` istnieje, ale zawsze zwraca 404, bo raportów Health Score jeszcze nie liczymy. Pokaż wtedy „brak raportu”, a nie błąd.
 
