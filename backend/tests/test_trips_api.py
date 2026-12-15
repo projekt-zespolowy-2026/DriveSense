@@ -1,20 +1,18 @@
 # pytest backend/tests/test_trips_api.py -v
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select, update
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.api import trips
 from app.core.security import create_access_token, hash_device_token
 from app.db.dtc_seed import load_dtc_catalog
-from app.db.session import get_session
-from app.main import app
 from app.models import Device, TelemetrySample, Trip, TripDtc, Vehicle
 
 URL = "/api/v1/trips"
@@ -67,13 +65,6 @@ def session():
         session.commit()
         yield session
     engine.dispose()
-
-
-@pytest.fixture
-def client(session):
-    app.dependency_overrides[get_session] = lambda: session
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def count(session, model):
@@ -174,12 +165,84 @@ def test_invalid_payload_gives_422(client):
 def test_second_upload_returns_stored_trip(client, session):
     first = send(client, dtc_codes=["P0115"])
 
-    second = send(client, dtc_codes=[])
+    second = send(client, dtc_codes=["P0115"])
 
     assert second.status_code == 200
     assert second.json() == first.json() | {"duplicate": True}
     assert count(session, Trip) == 1
     assert count(session, TelemetrySample) == 1
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"end_time": "2026-11-01T11:00:02Z"},
+        {"dtc_codes": ["P0115"]},
+        {
+            "telemetry": [
+                {"t": t, "rpm": 0, "speed": 0, "coolant_temp": 42, "load": 0} for t in (0, 1)
+            ]
+        },
+    ],
+    ids=["end_time", "dtc codes", "samples"],
+)
+def test_duplicate_with_other_content_gives_409(client, session, changes):
+    send(client)
+    session.execute(update(Device).values(last_seen_at=None))
+    session.commit()
+
+    response = send(client, **changes)
+
+    assert response.status_code == 409
+    assert response.json()["type"] == "urn:drivesense:problem:conflict"
+    assert (count(session, Trip), count(session, TelemetrySample)) == (1, 1)
+    assert last_seen(session) is None
+
+
+def test_retry_after_moving_device_to_another_vehicle(client, session):
+    first = send(client)
+    session.add(Vehicle(id=2, vin="WVGZZZ1TZ6W000002", make="VW", model="Polo", year=2012))
+    session.flush()
+    session.execute(update(Device).where(Device.device_id == "ESP32").values(vehicle_id=2))
+    session.commit()
+
+    retry = send(client)
+    new_trip = send(client, start_time="2026-11-01T11:00:01Z")
+
+    assert retry.status_code == 200
+    assert retry.json() == first.json() | {"duplicate": True}
+    assert new_trip.status_code == 403
+
+
+def test_two_devices_can_start_at_the_same_time(client, session):
+    session.add(Device(device_id="ESP2", vehicle_id=1, token_hash=hash_device_token("two")))
+    session.commit()
+
+    first = send(client)
+    second = send(client, {"X-Device-Token": "two"}, device_id="ESP2")
+
+    assert (first.status_code, second.status_code) == (201, 201)
+    assert second.json()["trip"]["device_id"] == "ESP2"
+    assert count(session, Trip) == 2
+
+
+def test_start_and_end_time_are_saved(client):
+    send(client)
+
+    trip = get_one(client, 1).json()
+
+    assert trip["start_time"] == "2026-11-01T11:00:00"
+    assert trip["end_time"] == "2026-11-01T11:00:01"
+
+
+def test_integrity_error_other_than_duplicate_is_not_hidden(client, monkeypatch):
+    def broken_save(*args):
+        raise IntegrityError("INSERT", {}, Exception("other constraint"))
+
+    monkeypatch.setattr(trips, "save_trip", broken_save)
+
+    with pytest.raises(IntegrityError):
+        send(client)
 
 
 def test_parallel_upload_returns_stored_trip(client, session, monkeypatch):
@@ -202,7 +265,8 @@ def last_seen(session):
 
 def test_new_and_duplicate_upload_update_last_seen(client, session):
     assert send(client).status_code == 201
-    assert last_seen(session) is not None
+    now = datetime.now(UTC).replace(tzinfo=None)
+    assert timedelta() <= now - last_seen(session) < timedelta(minutes=1)
 
     session.execute(update(Device).values(last_seen_at=None))
     session.commit()
@@ -281,12 +345,24 @@ def test_second_import_returns_stored_trip(client, session):
     assert count(session, Trip) == 1
 
 
-def test_import_of_trip_sent_by_device_keeps_the_original(client, session):
-    send(client)
+def fault_trip():
+    return json.loads((FIXTURES / "trip_fault_p0115.json").read_text(encoding="utf-8"))
 
-    response = import_json(
-        client, start_time="2026-11-01T11:00:00Z", end_time="2026-11-01T11:05:00Z"
-    )
+
+def test_cut_trip_from_device_does_not_hide_the_full_one(client, session):
+    full = fault_trip()
+    assert send(client, **full | {"telemetry": full["telemetry"][:1]}).status_code == 201
+
+    response = import_json(client)
+
+    assert response.status_code == 409
+    assert count(session, TelemetrySample) == 1
+
+
+def test_import_of_trip_sent_by_device_keeps_the_original(client, session):
+    send(client, **fault_trip())
+
+    response = import_json(client)
 
     assert response.status_code == 200
     assert response.json()["duplicate"] is True
@@ -307,6 +383,7 @@ def test_import_accepts_old_trip_of_revoked_device(client):
         ({"device_id": "A\x00B"}, 422, "device_id"),
         ({"start_time": 2026}, 422, "start_time"),
         ({"end_time": "2026-11-02T11:06:45Z"}, 422, "telemetry"),
+        ({"end_time": "2026-11-02T11:01:40Z"}, 422, "telemetry"),
         ({"device_id": "FREE"}, 403, None),
         ({"vin": "WVGZZZ1TZ6W999999"}, 403, None),
     ],
@@ -317,6 +394,7 @@ def test_import_accepts_old_trip_of_revoked_device(client):
         "nul",
         "number as date",
         "cut file",
+        "samples after end",
         "no vehicle",
         "other vin",
     ],
@@ -328,6 +406,12 @@ def test_rejected_import_saves_nothing(client, session, changes, status, field):
     if field is not None:
         assert response.json()["errors"][0]["field"] == field
     assert count(session, Trip) == 0
+
+
+@pytest.mark.parametrize(("end", "status"), [("11:06:34", 201), ("11:06:33", 422)])
+def test_last_sample_can_be_5_seconds_after_end_time(client, end, status):
+    # ostatnia próbka ma t = 299, czyli 11:06:39
+    assert import_json(client, end_time=f"2026-11-02T{end}Z").status_code == status
 
 
 def test_import_is_forbidden_for_driver(client):
@@ -571,7 +655,22 @@ def test_list_filters_by_vehicle(client, stored_trips, role, user_id, vehicle_id
     assert days(get_list(client, role, user_id, vehicle_id=vehicle_id)) == expected
 
 
-@pytest.mark.parametrize("params", [{"limit": 201}, {"offset": -1}, {"vehicle_id": 0}])
+def test_trips_with_equal_start_are_sorted_by_id(client, session):
+    session.add(Device(device_id="ESP2", vehicle_id=1, token_hash=hash_device_token("two")))
+    session.commit()
+    send(client)
+    send(client, {"X-Device-Token": "two"}, device_id="ESP2")
+
+    body = get_list(client).json()
+
+    assert [item["id"] for item in body["items"]] == [2, 1]
+    assert (body["limit"], body["offset"]) == (50, 0)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"limit": 0}, {"limit": 201}, {"offset": -1}, {"offset": 2**63}, {"vehicle_id": 0}],
+)
 def test_list_rejects_bad_params(client, params):
     assert get_list(client, **params).status_code == 422
 
@@ -602,6 +701,12 @@ def test_get_trip_hides_foreign_trip_like_a_missing_one(client, stored_trips):
     assert foreign.status_code == missing.status_code == 404
     assert foreign.json()["detail"] == "Trip 1 does not exist."
     assert missing.json()["detail"] == "Trip 999 does not exist."
+
+
+@pytest.mark.parametrize("trip_id", [0, 1234568, 2**63, -(2**63) - 1])
+def test_trip_id_out_of_range_gives_422(client, trip_id):
+    assert get_one(client, trip_id).status_code == 422
+    assert get_telemetry(client, trip_id).status_code == 422
 
 
 def test_get_trip_without_vehicle_is_hidden_from_driver(client, session, stored_trips):

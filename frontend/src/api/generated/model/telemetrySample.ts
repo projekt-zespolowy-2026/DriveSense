@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 
 /**
@@ -30,14 +30,20 @@ export interface TelemetrySample {
   /**
      * Obroty silnika, obr./min.
      * @minimum 0
+     * @maximum 20000
      */
   rpm: number;
   /**
      * Prędkość, km/h.
      * @minimum 0
+     * @maximum 500
      */
   speed: number;
-  /** Temperatura płynu chłodzącego, °C. Wartości skrajne (-40, >= 120) oznaczają błąd czujnika. */
+  /**
+     * Temperatura płynu chłodzącego, °C. Wartości skrajne (-40, >= 120) oznaczają błąd czujnika.
+     * @minimum -60
+     * @maximum 250
+     */
   coolant_temp: number;
   /**
      * Obciążenie silnika w %

@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Annotated, NamedTuple, get_args
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Query
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,6 +16,9 @@ bearer_scheme = HTTPBearer(scheme_name="BearerAuth", auto_error=False)
 device_token_scheme = APIKeyHeader(
     name="X-Device-Token", scheme_name="DeviceToken", auto_error=False
 )
+
+# górny limit, liczba większa od bigint kończy się w bazie błędem 500
+Offset = Annotated[int, Query(ge=0, le=1234567)]
 
 
 class CurrentUser(NamedTuple):

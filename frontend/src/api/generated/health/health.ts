@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 import {
   useQuery
@@ -35,7 +35,8 @@ import type {
 import type {
   HealthReport,
   NotFoundResponse,
-  UnauthorizedResponse
+  UnauthorizedResponse,
+  ValidationErrorResponse
 } from '../model';
 
 import { apiFetch } from '../../mutator';
@@ -96,11 +97,11 @@ export const getGetTripHealthQueryKey = (tripId: number,) => {
     const queryKey = [
     `/api/v1/trips/${tripId}/health`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTripHealth>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTripHealth>>, ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>;
     }
 
 
-export const getGetTripHealthQueryOptions = <TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripHealth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetTripHealthQueryOptions = <TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripHealth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -119,7 +120,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTripHealthQueryResult = NonNullable<Awaited<ReturnType<typeof getTripHealth>>>
-export type GetTripHealthQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+export type GetTripHealthQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>
 
 
 /**
@@ -130,7 +131,7 @@ export type GetTripHealthQueryError = ErrorType<UnauthorizedResponse | NotFoundR
  * **Rola:** driver (własna trasa), mechanic, admin.
  * @summary Raport zdrowia trasy
  */
-export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripHealth>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTripHealth>>,
@@ -148,7 +149,7 @@ export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth
  * **Rola:** driver (własna trasa), mechanic, admin.
  * @summary Raport zdrowia trasy
  */
-export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripHealth>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTripHealth>>,
@@ -166,7 +167,7 @@ export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth
  * **Rola:** driver (własna trasa), mechanic, admin.
  * @summary Raport zdrowia trasy
  */
-export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripHealth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTripHealth>>, TError> }
@@ -178,7 +179,7 @@ export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth
  * **Rola:** driver (własna trasa), mechanic, admin.
  * @summary Raport zdrowia trasy
  */
-export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTripHealth<TData = Awaited<ReturnType<typeof getTripHealth>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTripHealth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTripHealth>>, TError> } {

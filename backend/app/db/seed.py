@@ -6,7 +6,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.trips import check_device_identity, check_dtc_codes, find_trip, save_trip
+from app.api.trips import (
+    check_device_id,
+    check_dtc_codes,
+    check_vehicle,
+    find_trip,
+    save_trip,
+)
 from app.core.security import generate_device_token, hash_device_token, hash_password
 from app.db.dtc_seed import load_dtc_catalog
 from app.db.session import SessionLocal
@@ -45,7 +51,8 @@ def import_trips(session: Session, device: Device) -> None:
 
     for name in CANONICAL_FIXTURES:
         data = TripIngest.model_validate_json((TRIPS_DIR / name).read_text(encoding="utf-8"))
-        check_device_identity(session, device, data)
+        check_device_id(device, data)
+        check_vehicle(session, device, data)
         if find_trip(session, data.device_id, data.start_time) is None:
             check_dtc_codes(session, data.dtc_codes)
             save_trip(session, device, data, "import_json")

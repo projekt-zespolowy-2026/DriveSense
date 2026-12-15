@@ -1,12 +1,9 @@
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.core.security import create_access_token
-from app.db.session import get_session
-from app.main import app
 from app.models import User, Vehicle
 
 URL = "/api/v1/vehicles"
@@ -14,7 +11,7 @@ NEW_VEHICLE = {"vin": "WVGZZZ1TZ6W121203", "make": "Volkswagen", "model": "Toura
 
 
 @pytest.fixture
-def client():
+def session():
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )
@@ -38,9 +35,7 @@ def client():
             for i, owner in ((1, 1), (2, 2), (3, None))
         )
         session.commit()
-        app.dependency_overrides[get_session] = lambda: session
-        yield TestClient(app)
-    app.dependency_overrides.clear()
+        yield session
     engine.dispose()
 
 
@@ -70,6 +65,19 @@ def test_paginates_with_limit_and_offset(client):
     assert (body["total"], body["limit"], body["offset"]) == (3, 1, 1)
 
 
+def test_list_is_sorted_by_id(client, session):
+    session.connection().exec_driver_sql("PRAGMA reverse_unordered_selects = ON")
+
+    items = client.get(URL, headers=auth("admin")).json()["items"]
+
+    assert [item["id"] for item in items] == [1, 2, 3]
+
+
+@pytest.mark.parametrize("params", [{"limit": 201}, {"offset": -1}, {"offset": 2**63}])
+def test_list_rejects_bad_params(client, params):
+    assert client.get(URL, headers=auth("admin"), params=params).status_code == 422
+
+
 def test_requires_token(client):
     assert client.get(URL).status_code == 401
     assert client.post(URL, json=NEW_VEHICLE).status_code == 401
@@ -90,6 +98,7 @@ def test_invalid_body_gives_422(client, change):
 
     assert response.status_code == 422
     assert response.headers["content-type"] == "application/problem+json"
+    assert [error["field"] for error in response.json()["errors"]] == list(change)
 
 
 def test_duplicate_vin_gives_409(client):
@@ -106,6 +115,7 @@ def test_admin_creates_vehicle(client):
 
     assert response.status_code == 201
     assert response.json() == NEW_VEHICLE | {"id": 4, "owner_id": 2, "status": "active"}
+    assert client.get(f"{URL}/4", headers=auth("admin")).json() == response.json()
 
 
 @pytest.mark.parametrize("role, vehicle_id", [("driver", 1), ("mechanic", 2), ("admin", 3)])
@@ -139,6 +149,7 @@ def test_admin_updates_only_sent_fields(client):
         "owner_id": 2,
         "status": "inactive",
     }
+    assert client.get(f"{URL}/1", headers=auth("admin")).json() == response.json()
 
 
 def test_admin_can_unassign_owner(client):

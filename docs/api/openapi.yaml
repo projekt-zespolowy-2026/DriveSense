@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: DriveSense API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     API systemu telemetrii i diagnostyki pojazdu. To jest źródło prawdy dla
     backendu i frontendu (zasady zmian: docs/adr/contract-versioning.md).
@@ -315,6 +315,8 @@ paths:
                 $ref: "#/components/schemas/VehicleList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     post:
       tags: [vehicles]
       operationId: createVehicle
@@ -367,6 +369,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     patch:
       tags: [vehicles]
       operationId: updateVehicle
@@ -421,6 +425,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     post:
       tags: [devices]
       operationId: createDevice
@@ -474,6 +480,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     patch:
       tags: [devices]
       operationId: updateDevice
@@ -530,6 +538,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /trips:
     post:
@@ -540,11 +550,16 @@ paths:
         Urządzenie ESP32 wysyła całą trasę jednym requestem. Tożsamość urządzenia pochodzi
         z tokenu, a `device_id` z treści musi się z nim zgadzać. Jeśli jest `vin`, musi pasować
         do pojazdu przypisanego do urządzenia. Odwołane urządzenie albo urządzenie bez pojazdu
-        dostaje 403.
+        dostaje 403. Przy trasie, która jest już zapisana, pojazd i `vin` nie są sprawdzane.
 
         **Idempotencja:** trasa jest rozpoznawana po parze `(device_id, start_time)`. Ponowne
         wysłanie tej samej trasy nie tworzy duplikatu. Zwraca 200 z `duplicate: true` i trasą,
-        która już jest zapisana. Nowa trasa daje 201 z `duplicate: false`.
+        która już jest zapisana, także gdy urządzenie przepięto potem do innego pojazdu.
+        Nowa trasa daje 201 z `duplicate: false`.
+
+        **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inną liczbę próbek albo inne
+        kody DTC, odpowiedź to 409 i nic się nie zmienia. Urządzenie nie powinno wtedy
+        ponawiać wysyłki, bo wynik będzie ten sam.
 
         **Rola:** brak roli użytkownika, wymagany token urządzenia (`X-Device-Token`).
         Token użytkownika (Bearer) tu nie działa.
@@ -636,6 +651,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/TripConflict"
         "422":
           $ref: "#/components/responses/ValidationError"
     get:
@@ -656,6 +673,8 @@ paths:
           schema:
             type: integer
             format: int64
+            minimum: 1
+            maximum: 1234567
       responses:
         "200":
           description: Strona tras w zakresie roli.
@@ -665,6 +684,8 @@ paths:
                 $ref: "#/components/schemas/TripList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /trips/import:
     post:
       tags: [trips]
@@ -676,8 +697,9 @@ paths:
         na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
         Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
         `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
-        Ucięty plik jest odrzucany (422): ostatnia próbka może być najwyżej 5 sekund
-        przed `end_time`.
+        Ta sama para, ale inny `end_time`, liczba próbek albo kody DTC, daje 409.
+        Ostatnia próbka może być najwyżej 5 sekund przed `end_time` lub po nim, inaczej plik
+        jest odrzucany (422), bo jest ucięty albo ma zły czas trasy.
 
         **Rola:** mechanic, admin.
       requestBody:
@@ -715,6 +737,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/TripConflict"
         "415":
           description: Nieobsługiwany `Content-Type`, dozwolone są `application/json` i `text/csv`.
           content:
@@ -746,6 +770,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /trips/{trip_id}/telemetry:
     parameters:
       - $ref: "#/components/parameters/TripId"
@@ -813,6 +839,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /dtc:
     get:
       tags: [dtc]
@@ -864,6 +892,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
 components:
   securitySchemes:
@@ -925,6 +955,7 @@ components:
       schema:
         type: integer
         minimum: 0
+        maximum: 1234567
         default: 0
     UserId:
       name: user_id
@@ -940,6 +971,8 @@ components:
       schema:
         type: integer
         format: int64
+        minimum: 1
+        maximum: 1234567
     DeviceId:
       name: device_pk
       in: path
@@ -948,6 +981,8 @@ components:
       schema:
         type: integer
         format: int64
+        minimum: 1
+        maximum: 1234567
     TripId:
       name: trip_id
       in: path
@@ -955,6 +990,8 @@ components:
       schema:
         type: integer
         format: int64
+        minimum: 1
+        maximum: 1234567
     DtcCodeParam:
       name: code
       in: path
@@ -1057,6 +1094,18 @@ components:
             status: 409
             detail: User with this email already exists.
             instance: /api/v1/users
+    TripConflict:
+      description: Trasa o tej parze `(device_id, start_time)` już istnieje, ale ma inną treść. Nic nie zapisano.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "urn:drivesense:problem:conflict"
+            title: Conflict
+            status: 409
+            detail: Trip 42 has the same device_id and start_time, but different content.
+            instance: /api/v1/trips
     InternalServerError:
       description: Nieoczekiwany błąd serwera. `trace_id` pozwala znaleźć go w logach.
       content:
@@ -1202,6 +1251,8 @@ components:
         owner_id:
           type: [integer, "null"]
           format: int64
+          minimum: 1
+          maximum: 1234567
           description: Właściciel pojazdu (User); `null`, gdy nieprzypisany.
           examples: [17]
         status:
@@ -1219,11 +1270,13 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          description: Identyfikator urządzenia wysyłany w payloadzie ingestu.
+          description: Identyfikator urządzenia wysyłany w payloadzie ingestu. Spacje z brzegów są usuwane.
           examples: [ESP32]
         vehicle_id:
           type: [integer, "null"]
           format: int64
+          minimum: 1
+          maximum: 1234567
           description: Przypisany pojazd, bez niego ingest jest odrzucany (403).
           examples: [3]
         status:
@@ -1246,15 +1299,19 @@ components:
         rpm:
           type: integer
           minimum: 0
+          maximum: 20000
           description: Obroty silnika, obr./min.
           examples: [248]
         speed:
           type: integer
           minimum: 0
+          maximum: 500
           description: Prędkość, km/h.
           examples: [0]
         coolant_temp:
           type: integer
+          minimum: -60
+          maximum: 250
           description: Temperatura płynu chłodzącego, °C. Wartości skrajne (-40, >= 120) oznaczają błąd czujnika.
           examples: [42]
         load:

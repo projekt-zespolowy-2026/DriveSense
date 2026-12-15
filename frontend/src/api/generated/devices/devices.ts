@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 import {
   useMutation,
@@ -132,11 +132,11 @@ export const getListDevicesQueryKey = (params?: ListDevicesParams,) => {
     const queryKey = [
     `/api/v1/devices`, ...(params ? [params] : [])
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listDevices>>, ErrorType<UnauthorizedResponse | ForbiddenResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listDevices>>, ErrorType<UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>>;
     }
 
 
-export const getListDevicesQueryOptions = <TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(params?: ListDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDevices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListDevicesQueryOptions = <TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>>(params?: ListDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDevices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -155,14 +155,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListDevicesQueryResult = NonNullable<Awaited<ReturnType<typeof listDevices>>>
-export type ListDevicesQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>
+export type ListDevicesQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>
 
 
 /**
  * **Rola:** admin.
  * @summary Lista urządzeń
  */
-export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>>(
  params: undefined |  ListDevicesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDevices>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDevices>>,
@@ -176,7 +176,7 @@ export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, 
  * **Rola:** admin.
  * @summary Lista urządzeń
  */
-export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>>(
  params?: ListDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDevices>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDevices>>,
@@ -190,7 +190,7 @@ export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, 
  * **Rola:** admin.
  * @summary Lista urządzeń
  */
-export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>>(
  params?: ListDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDevices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listDevices>>, TError> }
@@ -198,7 +198,7 @@ export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, 
  * **Rola:** admin.
  * @summary Lista urządzeń
  */
-export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>>(
+export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>>(
  params?: ListDevicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDevices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listDevices>>, TError> } {
@@ -325,11 +325,11 @@ export const getGetDeviceQueryKey = (devicePk: number,) => {
     const queryKey = [
     `/api/v1/devices/${devicePk}`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getDevice>>, ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getDevice>>, ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>>;
     }
 
 
-export const getGetDeviceQueryOptions = <TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(devicePk: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDevice>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetDeviceQueryOptions = <TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>>(devicePk: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDevice>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -348,14 +348,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetDeviceQueryResult = NonNullable<Awaited<ReturnType<typeof getDevice>>>
-export type GetDeviceQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+export type GetDeviceQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>
 
 
 /**
  * **Rola:** admin.
  * @summary Szczegóły urządzenia
  */
-export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>>(
  devicePk: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDevice>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDevice>>,
@@ -369,7 +369,7 @@ export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TErr
  * **Rola:** admin.
  * @summary Szczegóły urządzenia
  */
-export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>>(
  devicePk: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDevice>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDevice>>,
@@ -383,7 +383,7 @@ export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TErr
  * **Rola:** admin.
  * @summary Szczegóły urządzenia
  */
-export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>>(
  devicePk: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDevice>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDevice>>, TError> }
@@ -391,7 +391,7 @@ export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TErr
  * **Rola:** admin.
  * @summary Szczegóły urządzenia
  */
-export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>>(
+export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>>(
  devicePk: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDevice>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDevice>>, TError> } {
@@ -521,7 +521,7 @@ export const rotateDeviceToken = async (devicePk: number, options?: Parameters<t
 
 export const getRotateDeviceTokenMutationKey = () => ['rotateDeviceToken'] as const;
 
-export const getRotateDeviceTokenMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const getRotateDeviceTokenMutationOptions = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateDeviceToken>>, TError,RotateDeviceTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof rotateDeviceToken>>, TError,RotateDeviceTokenMutationVariables, TContext> => {
 
@@ -550,7 +550,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RotateDeviceTokenMutationResult = NonNullable<Awaited<ReturnType<typeof rotateDeviceToken>>>
 
-    export type RotateDeviceTokenMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>
+    export type RotateDeviceTokenMutationError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>
     export type RotateDeviceTokenMutationVariables = {devicePk: number}
 
     /**
@@ -559,7 +559,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * **Rola:** admin.
  * @summary Wydanie nowego tokenu urządzenia
  */
-export const useRotateDeviceToken = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>,
+export const useRotateDeviceToken = <TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateDeviceToken>>, TError,RotateDeviceTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof rotateDeviceToken>>,

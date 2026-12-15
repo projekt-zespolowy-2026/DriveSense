@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 import {
   useQuery
@@ -233,11 +233,11 @@ export const getGetDtcQueryKey = (code: string,) => {
     const queryKey = [
     `/api/v1/dtc/${code}`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getDtc>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getDtc>>, ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>;
     }
 
 
-export const getGetDtcQueryOptions = <TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDtc>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetDtcQueryOptions = <TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDtc>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -256,7 +256,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetDtcQueryResult = NonNullable<Awaited<ReturnType<typeof getDtc>>>
-export type GetDtcQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+export type GetDtcQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>
 
 
 /**
@@ -265,7 +265,7 @@ export type GetDtcQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse
  * **Rola:** driver, mechanic, admin.
  * @summary Szczegóły kodu DTC
  */
-export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  code: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDtc>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDtc>>,
@@ -281,7 +281,7 @@ export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = E
  * **Rola:** driver, mechanic, admin.
  * @summary Szczegóły kodu DTC
  */
-export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDtc>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDtc>>,
@@ -297,7 +297,7 @@ export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = E
  * **Rola:** driver, mechanic, admin.
  * @summary Szczegóły kodu DTC
  */
-export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDtc>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDtc>>, TError> }
@@ -307,7 +307,7 @@ export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = E
  * **Rola:** driver, mechanic, admin.
  * @summary Szczegóły kodu DTC
  */
-export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetDtc<TData = Awaited<ReturnType<typeof getDtc>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDtc>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDtc>>, TError> } {

@@ -1,15 +1,12 @@
 # pytest backend/tests/test_dtc_api.py -v
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.core.security import create_access_token
 from app.db.dtc_seed import load_dtc_catalog
-from app.db.session import get_session
-from app.main import app
 from app.models import DtcCatalog
 
 DTC_URL = "/api/v1/dtc"
@@ -18,7 +15,7 @@ ALL_CODES = sorted(entry.code for entry in CATALOG)
 
 
 @pytest.fixture
-def client():
+def session():
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )
@@ -26,9 +23,7 @@ def client():
     with Session(engine) as session:
         session.add_all(load_dtc_catalog()[::-1])
         session.commit()
-        app.dependency_overrides[get_session] = lambda: session
-        yield TestClient(app)
-    app.dependency_overrides.clear()
+        yield session
     engine.dispose()
 
 
@@ -94,8 +89,8 @@ def test_offset_past_end_gives_empty_page(client):
 
 @pytest.mark.parametrize(
     "params",
-    [{"severity": "high"}, {"limit": 0}, {"limit": 201}, {"offset": -1}],
-    ids=["unknown severity", "limit too small", "limit too big", "negative offset"],
+    [{"severity": "high"}, {"limit": 0}, {"limit": 201}, {"offset": -1}, {"offset": 2**63}],
+    ids=["unknown severity", "limit too small", "limit too big", "negative offset", "huge offset"],
 )
 def test_invalid_query_gives_422(client, params):
     response = get_dtc(client, **params)
@@ -143,6 +138,10 @@ def test_detail_of_unknown_code_gives_404(client, code):
     assert response.status_code == 404
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["type"] == "urn:drivesense:problem:not-found"
+
+
+def test_nul_in_code_gives_422(client):
+    assert get_dtc_detail(client, "P0115%00").status_code == 422
 
 
 def test_detail_requires_token(client):

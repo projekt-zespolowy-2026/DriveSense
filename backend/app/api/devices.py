@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_role
+from app.api.deps import Offset, require_role
 from app.core.security import generate_device_token, hash_device_token
 from app.db.session import get_session
 from app.models import Device, Vehicle
@@ -53,7 +53,7 @@ def with_token(device: Device, token: str) -> DeviceWithToken:
 def list_devices(
     session: Annotated[Session, Depends(get_session)],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Offset = 0,
 ) -> DeviceList:
     total = session.scalar(select(func.count()).select_from(Device))
     devices = session.scalars(select(Device).order_by(Device.id).limit(limit).offset(offset))

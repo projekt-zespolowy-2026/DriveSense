@@ -97,22 +97,44 @@ def test_duplicate_dtc_codes_are_rejected() -> None:
     assert_rejected(make_proper_trip(dtc_codes=["P0115", "P0115"]), "duplicates")
 
 
-# SCHEMAT TripIngest, CZAS: kolejność, strefa UTC
+def test_dtc_code_must_start_with_p() -> None:
+    assert_rejected(make_proper_trip(dtc_codes=["C0115"]), "dtc_codes.0")
+
+
+@pytest.mark.parametrize(
+    ("field", "longest"),
+    [
+        ("device_id", "x" * 64),
+        ("dtc_codes", [f"P{number:04}" for number in range(64)]),
+        ("telemetry", [make_proper_sample(t) for t in range(7200)]),
+    ],
+)
+def test_length_limits(field: str, longest: Any) -> None:
+    extra = {
+        "device_id": "x",
+        "dtc_codes": ["P9999"],
+        "telemetry": [make_proper_sample(7200)],
+    }[field]
+
+    assert validate_trip_payload(make_proper_trip(**{field: longest}))[1] == []
+    assert_rejected(make_proper_trip(**{field: longest + extra}), field)
 
 
 def test_end_time_before_start_time_is_rejected() -> None:
     assert_rejected(make_proper_trip(end_time="2020-01-01T00:00:00Z"), "end_time")
 
 
+def test_end_time_equal_to_start_time_is_accepted() -> None:
+    assert validate_trip_payload(make_proper_trip(end_time="2024-01-01T10:00:00Z"))[1] == []
+
+
 def test_time_with_non_utc_offset_is_rejected() -> None:
     assert_rejected(make_proper_trip(start_time="2024-01-01T10:00:00+02:00"), "UTC")
+    assert_rejected(make_proper_trip(end_time="2024-01-01T10:00:02-02:00"), "UTC")
 
 
 def test_time_without_timezone_is_rejected() -> None:
     assert_rejected(make_proper_trip(start_time="2024-01-01T10:00:00"), "start_time")
-
-
-# SCHEMAT TripIngest, PRÓBKI TELEMETRII: ciągłość t, zakresy rpm i load
 
 
 def test_first_sample_must_start_at_t_zero() -> None:
@@ -130,11 +152,17 @@ def test_load_must_be_between_0_and_100(bad_load: int) -> None:
     assert_rejected(make_proper_trip(telemetry=[make_proper_sample(0, load=bad_load)]), "load")
 
 
-def test_negative_rpm_is_rejected() -> None:
-    assert_rejected(make_proper_trip(telemetry=[make_proper_sample(0, rpm=-1)]), "rpm")
-
-
-# REGUŁY PLIKÓW WZORCOWYCH: czy zmodyfikowany trip_healthy / trip_fault zostanie wykryty
+@pytest.mark.parametrize(
+    ("field", "lowest", "highest"),
+    [("rpm", 0, 20000), ("speed", 0, 500), ("coolant_temp", -60, 250)],
+)
+def test_sample_value_limits(field: str, lowest: int, highest: int) -> None:
+    for value in (lowest, highest):
+        sample = make_proper_sample(0, **{field: value})
+        assert validate_trip_payload(make_proper_trip(telemetry=[sample]))[1] == []
+    for value in (lowest - 1, highest + 1):
+        sample = make_proper_sample(0, **{field: value})
+        assert_rejected(make_proper_trip(telemetry=[sample]), field)
 
 
 def test_healthy_fixture_must_have_no_dtc() -> None:
@@ -182,9 +210,6 @@ def test_fault_fixture_must_contain_temperature_spikes() -> None:
     assert any("spikes" in e for e in errors), errors
 
 
-# WCZYTYWANIE PLIKU: uszkodzony JSON i brakujący plik
-
-
 def test_invalid_json_file_is_reported(tmp_path: Path) -> None:
     bad_file = tmp_path / "bad.json"
     bad_file.write_text("{not json", encoding="utf-8")
@@ -193,3 +218,16 @@ def test_invalid_json_file_is_reported(tmp_path: Path) -> None:
 
 def test_missing_file_is_reported(tmp_path: Path) -> None:
     assert "cannot read file" in load_and_validate_trip(tmp_path / "missing.json")[0]
+
+
+def test_file_in_other_encoding_is_reported(tmp_path: Path) -> None:
+    bad_file = tmp_path / "bad.json"
+    bad_file.write_bytes(b"\xff\xfe")
+    assert "not UTF-8" in load_and_validate_trip(bad_file)[0]
+
+
+def test_unknown_file_is_not_called_canonical(tmp_path: Path) -> None:
+    copy = tmp_path / "renamed.json"
+    copy.write_bytes((TRIPS_DIR / "trip_healthy.json").read_bytes())
+    assert "not a canonical fixture" in load_and_validate_trip(copy, canonical=True)[0]
+    assert load_and_validate_trip(copy) == []
