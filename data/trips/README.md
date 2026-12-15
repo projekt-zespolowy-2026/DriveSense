@@ -26,9 +26,9 @@ Walidacja fixture'ów używa modelu Pydantic `TripIngest` (`backend/app/schemas/
 | Pole | Typ | Jednostka | Typowy zakres |
 | --- | --- | --- | --- |
 | `t` | int | sekundy | `0 … n-1`, ciągłe od startu trasy |
-| `rpm` | int | obr./min | ≥ 0 |
-| `speed` | int | km/h | ≥ 0 |
-| `coolant_temp` | int | °C | -40…125 (wartości skrajne mogą oznaczać błąd czujnika) |
+| `rpm` | int | obr./min | 0…20000 |
+| `speed` | int | km/h | 0…500 |
+| `coolant_temp` | int | °C | -40…125 (wartości skrajne mogą oznaczać błąd czujnika); API przyjmuje -60…250 |
 | `load` | int | % | 0–100 |
 
 W kanonicznych plikach jest **300 próbek** (`t` = 0…299), czas trasy **5 minut**.
@@ -52,7 +52,8 @@ device_id,vin,start_time,end_time,dtc_codes,t,rpm,speed,coolant_temp,load
 
 - `dtc_codes`: wiele kodów rozdzielonych **`;`** (np. `P0115` lub puste pole).
 - Pełna trasa w JSON; `trip_fault_p0115.example.csv` pokazuje **pierwsze 30 sekund** fault (przed skokami temperatury) jako osobną, 30-sekundową trasę z własnym `start_time`, więc jej import nie blokuje pełnej trasy z JSON.
-- Import (JSON i CSV) odrzuca ucięty plik (422): ostatnia próbka może być najwyżej 5 sekund przed `end_time`.
+- Import (JSON i CSV) odrzuca plik (422), gdy ostatnia próbka jest ponad 5 sekund przed `end_time` (ucięty plik) albo po nim (zły czas trasy).
+- Trasa o zapisanej już parze `(device_id, start_time)` daje 200, jeśli jest taka sama, a 409, jeśli ma inny `end_time`, liczbę próbek lub kody DTC.
 
 ## Walidacja
 

@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 import {
   useMutation,
@@ -45,6 +45,7 @@ import type {
   Problem,
   TelemetryResponse,
   Trip,
+  TripConflictResponse,
   TripIngest,
   TripIngestResult,
   TripList,
@@ -107,11 +108,16 @@ export const getIngestTripUrl = () => {
  * Urządzenie ESP32 wysyła całą trasę jednym requestem. Tożsamość urządzenia pochodzi
  * z tokenu, a `device_id` z treści musi się z nim zgadzać. Jeśli jest `vin`, musi pasować
  * do pojazdu przypisanego do urządzenia. Odwołane urządzenie albo urządzenie bez pojazdu
- * dostaje 403.
+ * dostaje 403. Przy trasie, która jest już zapisana, pojazd i `vin` nie są sprawdzane.
  *
  * **Idempotencja:** trasa jest rozpoznawana po parze `(device_id, start_time)`. Ponowne
  * wysłanie tej samej trasy nie tworzy duplikatu. Zwraca 200 z `duplicate: true` i trasą,
- * która już jest zapisana. Nowa trasa daje 201 z `duplicate: false`.
+ * która już jest zapisana, także gdy urządzenie przepięto potem do innego pojazdu.
+ * Nowa trasa daje 201 z `duplicate: false`.
+ *
+ * **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inną liczbę próbek albo inne
+ * kody DTC, odpowiedź to 409 i nic się nie zmienia. Urządzenie nie powinno wtedy
+ * ponawiać wysyłki, bo wynik będzie ten sam.
  *
  * **Rola:** brak roli użytkownika, wymagany token urządzenia (`X-Device-Token`).
  * Token użytkownika (Bearer) tu nie działa.
@@ -134,7 +140,7 @@ export const ingestTrip = async (tripIngest: TripIngest, options?: Parameters<ty
 
 export const getIngestTripMutationKey = () => ['ingestTrip'] as const;
 
-export const getIngestTripMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>,
+export const getIngestTripMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | TripConflictResponse | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ingestTrip>>, TError,IngestTripMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof ingestTrip>>, TError,IngestTripMutationVariables, TContext> => {
 
@@ -163,24 +169,29 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type IngestTripMutationResult = NonNullable<Awaited<ReturnType<typeof ingestTrip>>>
     export type IngestTripMutationBody = TripIngest
-    export type IngestTripMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>
+    export type IngestTripMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | TripConflictResponse | ValidationErrorResponse>
     export type IngestTripMutationVariables = {data: TripIngest}
 
     /**
  * Urządzenie ESP32 wysyła całą trasę jednym requestem. Tożsamość urządzenia pochodzi
  * z tokenu, a `device_id` z treści musi się z nim zgadzać. Jeśli jest `vin`, musi pasować
  * do pojazdu przypisanego do urządzenia. Odwołane urządzenie albo urządzenie bez pojazdu
- * dostaje 403.
+ * dostaje 403. Przy trasie, która jest już zapisana, pojazd i `vin` nie są sprawdzane.
  *
  * **Idempotencja:** trasa jest rozpoznawana po parze `(device_id, start_time)`. Ponowne
  * wysłanie tej samej trasy nie tworzy duplikatu. Zwraca 200 z `duplicate: true` i trasą,
- * która już jest zapisana. Nowa trasa daje 201 z `duplicate: false`.
+ * która już jest zapisana, także gdy urządzenie przepięto potem do innego pojazdu.
+ * Nowa trasa daje 201 z `duplicate: false`.
+ *
+ * **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inną liczbę próbek albo inne
+ * kody DTC, odpowiedź to 409 i nic się nie zmienia. Urządzenie nie powinno wtedy
+ * ponawiać wysyłki, bo wynik będzie ten sam.
  *
  * **Rola:** brak roli użytkownika, wymagany token urządzenia (`X-Device-Token`).
  * Token użytkownika (Bearer) tu nie działa.
  * @summary Przyjęcie trasy z urządzenia
  */
-export const useIngestTrip = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | ValidationErrorResponse>,
+export const useIngestTrip = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | TripConflictResponse | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ingestTrip>>, TError,IngestTripMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof ingestTrip>>,
@@ -231,11 +242,11 @@ export const getListTripsQueryKey = (params?: ListTripsParams,) => {
     const queryKey = [
     `/api/v1/trips`, ...(params ? [params] : [])
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listTrips>>, ErrorType<UnauthorizedResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listTrips>>, ErrorType<UnauthorizedResponse | ValidationErrorResponse>>;
     }
 
 
-export const getListTripsQueryOptions = <TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse>>(params?: ListTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListTripsQueryOptions = <TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(params?: ListTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -254,7 +265,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListTripsQueryResult = NonNullable<Awaited<ReturnType<typeof listTrips>>>
-export type ListTripsQueryError = ErrorType<UnauthorizedResponse>
+export type ListTripsQueryError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>
 
 
 /**
@@ -264,7 +275,7 @@ export type ListTripsQueryError = ErrorType<UnauthorizedResponse>
  * **Rola:** driver, mechanic, admin.
  * @summary Lista tras
  */
-export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params: undefined |  ListTripsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listTrips>>,
@@ -281,7 +292,7 @@ export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TErr
  * **Rola:** driver, mechanic, admin.
  * @summary Lista tras
  */
-export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params?: ListTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listTrips>>,
@@ -298,7 +309,7 @@ export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TErr
  * **Rola:** driver, mechanic, admin.
  * @summary Lista tras
  */
-export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params?: ListTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTrips>>, TError> }
@@ -309,7 +320,7 @@ export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TErr
  * **Rola:** driver, mechanic, admin.
  * @summary Lista tras
  */
-export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListTrips<TData = Awaited<ReturnType<typeof listTrips>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params?: ListTripsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrips>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTrips>>, TError> } {
@@ -340,8 +351,9 @@ export const getImportTripUrl = () => {
  * na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
  * Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
  * `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
- * Ucięty plik jest odrzucany (422): ostatnia próbka może być najwyżej 5 sekund
- * przed `end_time`.
+ * Ta sama para, ale inny `end_time`, liczba próbek albo kody DTC, daje 409.
+ * Ostatnia próbka może być najwyżej 5 sekund przed `end_time` lub po nim, inaczej plik
+ * jest odrzucany (422), bo jest ucięty albo ma zły czas trasy.
  *
  * **Rola:** mechanic, admin.
  * @summary Import trasy z pliku JSON lub CSV
@@ -363,7 +375,7 @@ export const importTrip = async (importTripBody: TripIngest | string, options?: 
 
 export const getImportTripMutationKey = () => ['importTrip'] as const;
 
-export const getImportTripMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | Problem | ValidationErrorResponse>,
+export const getImportTripMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | TripConflictResponse | Problem | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importTrip>>, TError,ImportTripMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof importTrip>>, TError,ImportTripMutationVariables, TContext> => {
 
@@ -392,7 +404,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ImportTripMutationResult = NonNullable<Awaited<ReturnType<typeof importTrip>>>
     export type ImportTripMutationBody = TripIngest | string
-    export type ImportTripMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | Problem | ValidationErrorResponse>
+    export type ImportTripMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | TripConflictResponse | Problem | ValidationErrorResponse>
     export type ImportTripMutationVariables = {data: TripIngest | string}
 
     /**
@@ -401,13 +413,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
  * Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
  * `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
- * Ucięty plik jest odrzucany (422): ostatnia próbka może być najwyżej 5 sekund
- * przed `end_time`.
+ * Ta sama para, ale inny `end_time`, liczba próbek albo kody DTC, daje 409.
+ * Ostatnia próbka może być najwyżej 5 sekund przed `end_time` lub po nim, inaczej plik
+ * jest odrzucany (422), bo jest ucięty albo ma zły czas trasy.
  *
  * **Rola:** mechanic, admin.
  * @summary Import trasy z pliku JSON lub CSV
  */
-export const useImportTrip = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | Problem | ValidationErrorResponse>,
+export const useImportTrip = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | TripConflictResponse | Problem | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importTrip>>, TError,ImportTripMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof importTrip>>,
@@ -451,11 +464,11 @@ export const getGetTripQueryKey = (tripId: number,) => {
     const queryKey = [
     `/api/v1/trips/${tripId}`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTrip>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTrip>>, ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>;
     }
 
 
-export const getGetTripQueryOptions = <TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrip>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetTripQueryOptions = <TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrip>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -474,7 +487,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTripQueryResult = NonNullable<Awaited<ReturnType<typeof getTrip>>>
-export type GetTripQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+export type GetTripQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>
 
 
 /**
@@ -484,7 +497,7 @@ export type GetTripQueryError = ErrorType<UnauthorizedResponse | NotFoundRespons
  * **Rola:** driver (własna), mechanic, admin.
  * @summary Szczegóły trasy
  */
-export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrip>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrip>>,
@@ -501,7 +514,7 @@ export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError =
  * **Rola:** driver (własna), mechanic, admin.
  * @summary Szczegóły trasy
  */
-export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrip>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrip>>,
@@ -518,7 +531,7 @@ export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError =
  * **Rola:** driver (własna), mechanic, admin.
  * @summary Szczegóły trasy
  */
-export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrip>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTrip>>, TError> }
@@ -529,7 +542,7 @@ export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError =
  * **Rola:** driver (własna), mechanic, admin.
  * @summary Szczegóły trasy
  */
-export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetTrip<TData = Awaited<ReturnType<typeof getTrip>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  tripId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrip>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTrip>>, TError> } {

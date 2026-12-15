@@ -54,6 +54,7 @@ Wymagania: uwierzytelnianie użytkowników przez JWT z tokenem dostępowym i od�
 - Token jest źródłem tożsamości urządzenia. Payload `device_id` musi się zgadzać; przy niezgodności backend zwraca 403.
 - Jeśli payload zawiera `vin`, musi on odpowiadać pojazdowi przypisanemu do urządzenia; przy niezgodności 403. Jeśli `vin` nie występuje, używany jest pojazd przypisany do urządzenia.
 - Urządzenie musi mieć przypisany pojazd przed ingestem; brak przypisania → 403.
+- Wyjątek: gdy trasa o tej samej parze `(device_id, start_time)` jest już zapisana, pojazdu i `vin` nie sprawdzamy ponownie. Nic nowego nie zapisujemy, a ponowiona wysyłka ma się udać także po przełożeniu urządzenia do innego auta. Odpowiedź to 200 albo 409 zgodnie z `PLAN.md` §2.1.
 - `devices.status` (`active`/`revoked`) steruje dostępem. Revocation i rotacja należą do administratora. Tokeny urządzeń nie mają automatycznego terminu ważności w MVP.
 - `last_seen_at` jest aktualizowane po udanym ingestcie.
 

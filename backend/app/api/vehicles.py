@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, get_current_user, require_role
+from app.api.deps import CurrentUser, Offset, get_current_user, require_role
 from app.db.session import get_session
 from app.models import User, Vehicle
 from app.schemas.vehicle import VehicleCreate, VehicleList, VehicleResponse, VehicleUpdate
@@ -28,7 +28,7 @@ def list_vehicles(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Offset = 0,
 ) -> VehicleList:
     query = select(Vehicle)
     if current_user.role == "driver":

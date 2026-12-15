@@ -1,14 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, get_current_user
+from app.api.deps import CurrentUser, Offset, get_current_user
 from app.db.session import get_session
 from app.models import DtcCatalog
 from app.schemas.dtc import DtcCodeList, DtcCodeResponse, DtcSeverity
 from app.schemas.user import Role
+from app.schemas.vehicle import NO_NUL
 
 router = APIRouter(prefix="/dtc", tags=["dtc"], dependencies=[Depends(get_current_user)])
 
@@ -27,7 +28,7 @@ def list_dtc(
     session: Annotated[Session, Depends(get_session)],
     severity: DtcSeverity | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Offset = 0,
 ) -> DtcCodeList:
     query = select(DtcCatalog)
     if severity is not None:
@@ -41,7 +42,7 @@ def list_dtc(
 
 @router.get("/{code}", response_model=DtcCodeResponse, response_model_exclude_none=True)
 def get_dtc(
-    code: str,
+    code: Annotated[str, Path(pattern=NO_NUL)],
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
 ) -> DtcCodeResponse:

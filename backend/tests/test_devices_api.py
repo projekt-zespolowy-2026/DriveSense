@@ -1,14 +1,11 @@
 import hashlib
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.core.security import create_access_token
-from app.db.session import get_session
-from app.main import app
 from app.models import Device, Vehicle
 
 URL = "/api/v1/devices"
@@ -36,13 +33,6 @@ def session():
     engine.dispose()
 
 
-@pytest.fixture
-def client(session):
-    app.dependency_overrides[get_session] = lambda: session
-    yield TestClient(app)
-    app.dependency_overrides.clear()
-
-
 def auth(role="admin"):
     return {"Authorization": f"Bearer {create_access_token(1, role)}"}
 
@@ -57,6 +47,7 @@ def test_creates_device_and_stores_only_token_hash(client, session):
     assert response.status_code == 201
     body = response.json()
     token = body.pop("token")
+    assert len(token) == 43
     assert body == {
         "id": 1,
         "device_id": "ESP32",
@@ -102,6 +93,26 @@ def test_list_paginates_and_never_shows_token(client):
     assert not {"token", "token_hash"} & body["items"][0].keys()
 
 
+def test_list_is_sorted_by_id(client, session):
+    session.connection().exec_driver_sql("PRAGMA reverse_unordered_selects = ON")
+    create(client, device_id="A")
+    create(client, device_id="B")
+
+    items = client.get(URL, headers=auth()).json()["items"]
+
+    assert [item["device_id"] for item in items] == ["A", "B"]
+
+
+@pytest.mark.parametrize("params", [{"limit": 201}, {"offset": -1}, {"offset": 2**63}])
+def test_list_rejects_bad_params(client, params):
+    assert client.get(URL, headers=auth(), params=params).status_code == 422
+
+
+def test_spaces_around_device_id_are_removed(client):
+    assert create(client, device_id=" ESP32 ").json()["device_id"] == "ESP32"
+    assert create(client).status_code == 409
+
+
 def test_duplicate_device_id_gives_409(client):
     create(client)
 
@@ -110,11 +121,20 @@ def test_duplicate_device_id_gives_409(client):
 
 @pytest.mark.parametrize(
     "body",
-    [{"device_id": ""}, {"device_id": "x" * 65}, {"device_id": "a\x00"}, {"vehicle_id": 999}],
-    ids=["empty id", "id too long", "nul in id", "unknown vehicle"],
+    [
+        {"device_id": ""},
+        {"device_id": "   "},
+        {"device_id": "x" * 65},
+        {"device_id": "a\x00"},
+        {"vehicle_id": 999},
+    ],
+    ids=["empty id", "blank id", "id too long", "nul in id", "unknown vehicle"],
 )
 def test_invalid_body_gives_422(client, body):
-    assert create(client, **body).status_code == 422
+    response = create(client, **body)
+
+    assert response.status_code == 422
+    assert [error["field"] for error in response.json()["errors"]] == list(body)
 
 
 @pytest.mark.parametrize("role", ["driver", "mechanic"])
@@ -150,6 +170,7 @@ def test_update_changes_only_sent_fields(client):
 
     assert (revoked["status"], revoked["vehicle_id"]) == ("revoked", 1)
     assert (unassigned["status"], unassigned["vehicle_id"]) == ("revoked", None)
+    assert client.get(f"{URL}/1", headers=auth()).json() == unassigned
 
 
 @pytest.mark.parametrize(
