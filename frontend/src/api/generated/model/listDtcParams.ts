@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 import type { DtcSeverity } from './dtcSeverity';
 import type { LimitParameter } from './limitParameter';
@@ -33,6 +33,7 @@ export type ListDtcParams = {
   /**
    * Ile elementów pominąć od początku.
    * @minimum 0
+   * @maximum 1234567
    */
   offset?: OffsetParameter;
 };

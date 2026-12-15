@@ -12,7 +12,7 @@ from app.schemas.trip_ingest import TripIngest
 
 TRIP_COLUMNS = ["device_id", "vin", "start_time", "end_time", "dtc_codes"]
 SAMPLE_COLUMNS = ["t", "rpm", "speed", "coolant_temp", "load"]
-MAX_MISSING_SECONDS = 5
+MAX_DIFFERENCE_SECONDS = 5
 
 
 async def read_body(request: Request) -> bytes:
@@ -33,19 +33,19 @@ def parse_trip(body: bytes, content_type: str) -> tuple[TripIngest, TripSource]:
         raise RequestValidationError(
             [{**item, "loc": ("body", *item["loc"])} for item in error.errors()]
         ) from None
-    check_complete(data)
+    check_duration(data)
     return data, source
 
 
-def check_complete(data: TripIngest) -> None:
+def check_duration(data: TripIngest) -> None:
     duration = (data.end_time - data.start_time).total_seconds()
     last_sample = data.telemetry[-1].t
-    if duration - last_sample > MAX_MISSING_SECONDS:
+    if abs(duration - last_sample) > MAX_DIFFERENCE_SECONDS:
         raise RequestValidationError(
             [
                 {
                     "loc": ("body", "telemetry"),
-                    "type": "incomplete_telemetry",
+                    "type": "duration_mismatch",
                     "msg": f"Last sample is at {last_sample} s, but the trip lasts {duration:g} s.",
                 }
             ]

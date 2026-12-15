@@ -1,16 +1,19 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.schemas.vehicle import NO_NUL
 
 DeviceStatus = Literal["active", "revoked"]
+DeviceId = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=NO_NUL)
+]
 VehicleId = Annotated[int, Field(ge=1, le=1234567)]
 
 
 class DeviceCreate(BaseModel):
-    device_id: str = Field(min_length=1, max_length=64, pattern=NO_NUL)
+    device_id: DeviceId
     vehicle_id: VehicleId | None = None
 
 

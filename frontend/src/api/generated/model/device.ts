@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 import type { DeviceStatus } from './deviceStatus';
 
@@ -25,13 +25,15 @@ import type { DeviceStatus } from './deviceStatus';
 export interface Device {
   id: number;
   /**
-     * Identyfikator urządzenia wysyłany w payloadzie ingestu.
+     * Identyfikator urządzenia wysyłany w payloadzie ingestu. Spacje z brzegów są usuwane.
      * @minLength 1
      * @maxLength 64
      */
   device_id: string;
   /**
      * Przypisany pojazd, bez niego ingest jest odrzucany (403).
+     * @minimum 1
+     * @maximum 1234567
      * @nullable
      */
   vehicle_id: number | null;

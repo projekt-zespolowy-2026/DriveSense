@@ -56,7 +56,7 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 
 - Element oznaczamy `deprecated: true` w OpenAPI.
 - Endpointy zwracają nagłówki `Deprecation` i `Sunset`; `Sunset` zawiera datę w formacie HTTP-date.
-- PR i `docs/api/CHANGELOG.md` zawierają notatkę migracyjną.
+- Opis PR zawiera notatkę migracyjną.
 - Minimalne okno deprecacji to jedna pełna faza, nie krócej niż 14 dni.
 - Usunięcie następuje dopiero po potwierdzeniu migracji frontendu i ESP32.
 - Poprawki bezpieczeństwa mogą być natychmiastowe, ale nadal muszą być udokumentowane.
@@ -68,7 +68,7 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - Walidacja dodaje `errors[]` z `{field, code, message}`; opcjonalnie `trace_id`.
 - `type` to stabilny URI, np. `urn:drivesense:problem:validation`; klienty rozgałęziają się po `type` i `status`, nie po `detail`.
 - `instance` wskazuje ścieżkę requestu.
-- Kody: `400` dla błędnego składniowo requestu, `422` dla walidacji semantycznej, `401`/`403` zgodnie z `auth.md`, `404` dla braku zasobu, `409` dla konfliktu. Duplikat ingestu zwraca `200` z informacją o duplikacie zgodnie z `PLAN.md` §2.1.
+- Kody: `400` dla błędnego składniowo requestu, `422` dla walidacji semantycznej, `401`/`403` zgodnie z `auth.md`, `404` dla braku zasobu, `409` dla konfliktu. Duplikat ingestu zwraca `200` z informacją o duplikacie, a ta sama para `(device_id, start_time)` z inną treścią `409`, zgodnie z `PLAN.md` §2.1.
 
 ### Review i CI
 
@@ -89,11 +89,10 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - Frontend i ESP32 ignorują nieznane pola i nieznane wartości enumów, nie polegają na kolejności pól i obsługują `application/problem+json` po `type`.
 - Dzięki temu dodawanie pól i wartości enumów jest rzeczywiście niełamjące.
 
-### Changelog
+### Historia zmian
 
-- `docs/api/CHANGELOG.md` prowadzimy od wersji `1.0.0`.
-- Zapisujemy zmiany łamiące, deprecacje, usunięcia i notatki migracyjne.
-- Przed zamrożeniem v1 wystarczą `info.version` i opisy PR.
+- Zmiany łamiące, deprecacje, usunięcia i notatki migracyjne zapisujemy w opisie PR, a numer wersji w `info.version`.
+- Nie prowadzimy osobnego changeloga: wszyscy klienci API są w tym samym repozytorium.
 
 **Rozważone odrzucone opcje:** wersjonowanie w nagłówkach, media type lub payloadzie (mniej widoczne i trudniejsze dla ESP32); wersjonowanie po dacie (trudniejsze do przewidzenia); GraphQL (nadmiarowy dla tego API); osobne pliki `openapi.v1.yaml`/`openapi.v2.yaml` (wiele źródeł prawdy); kopiowanie całego drzewa schematów przy v2 (gwarantowany dryf); pozostanie przy RFC 7807 (9457 jest aktualne i kompatybilne); brak wersjonowania (każda zmiana łamiąca natychmiast psuje klientów); ręcznie utrzymywane typy i klient fetch zamiast Orval z generowanymi hookami TanStack Query (ryzyko dryfu i błędów typów); pozostawienie generowanego klienta i hooków bez kontroli w CI (dryf wykrywany dopiero podczas builda); automatyczne testy konformancji backendu w MVP (odłożone do F2/F3, wybieramy generowane typy i review).
 
@@ -107,7 +106,7 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - Stabilny format błędów ułatwia obsługę frontendowi i ESP32.
 - Generowane hooki, funkcje i typy frontendu zmniejszają ręczne duplikowanie kontraktu.
 - Job `frontend-contract` wykrywa dryf wygenerowanego katalogu już w PR.
-- Deprecacja i changelog dają klientom czas na migrację.
+- Deprecacja i notatki migracyjne w PR dają klientom czas na migrację.
 
 ### Negatywne
 
@@ -117,7 +116,7 @@ Dodanie wymaganego pola response jest niełamjące tylko wtedy, gdy klienty igno
 - `redocly`/`oasdiff` to dodatkowe narzędzia i konfiguracja CI.
 - Deprecacja wymaga dyscypliny i czasu, zanim element można usunąć.
 - Koordynowana zmiana łamiąca w v1 wymaga równoczesnej aktualizacji frontendu i ESP32.
-- `info.version` i changelog trzeba utrzymywać ręcznie.
+- `info.version` i notatki migracyjne w PR trzeba utrzymywać ręcznie.
 
 ### Kiedy ponownie rozważyć
 

@@ -11,7 +11,7 @@ from pydantic import (
     field_validator,
 )
 
-from app.schemas.vehicle import NO_NUL
+from app.schemas.device import DeviceId
 
 VIN_PATTERN = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 DTC_PATTERN = re.compile(r"^P[0-9]{4}$")
@@ -20,17 +20,14 @@ DATE_START = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 class TelemetrySample(BaseModel):
     t: int = Field(ge=0, description="Seconds elapsed since trip start_time")
-    rpm: int = Field(ge=0)
-    speed: int = Field(ge=0, description="km/h")
-    coolant_temp: int = Field(description="Degrees Celsius")
+    rpm: int = Field(ge=0, le=20000)
+    speed: int = Field(ge=0, le=500, description="km/h")
+    coolant_temp: int = Field(ge=-60, le=250, description="Degrees Celsius")
     load: int = Field(ge=0, le=100, description="Engine load percent")
 
 
 class TripIngest(BaseModel):
-    device_id: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=NO_NUL),
-    ]
+    device_id: DeviceId
     vin: Annotated[str, StringConstraints(pattern=VIN_PATTERN)] | None = None
     start_time: AwareDatetime
     end_time: AwareDatetime

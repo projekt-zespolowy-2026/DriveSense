@@ -155,6 +155,18 @@ def test_second_run_changes_nothing(session):
     assert verify_password(PASSWORDS["seed_admin_password"], admin.password_hash)
 
 
+def test_second_run_refreshes_dtc_catalog(session):
+    seed(session, make_settings())
+    entry = session.get(DtcCatalog, "P0115")
+    original, entry.description_pl = entry.description_pl, "stary opis"
+    session.flush()
+
+    seed(session, make_settings())
+
+    session.expire_all()
+    assert session.get(DtcCatalog, "P0115").description_pl == original
+
+
 def test_main_saves_data_and_prints_token_once(engine, monkeypatch, capsys):
     monkeypatch.setattr(seed_module, "SessionLocal", sessionmaker(engine))
     monkeypatch.setattr(seed_module, "SeedSettings", make_settings)

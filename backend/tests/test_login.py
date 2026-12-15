@@ -5,11 +5,11 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 from argon2 import PasswordHasher
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from app.api import auth
 from app.api.errors import _field_path
 from app.core.config import settings
 from app.core.security import (
@@ -20,8 +20,6 @@ from app.core.security import (
     password_hasher,
     verify_password,
 )
-from app.db.session import get_session
-from app.main import app
 from app.models import User
 
 LOGIN_URL = "/api/v1/auth/login"
@@ -34,7 +32,6 @@ PASSWORD = "example-password"
 
 @pytest.fixture
 def session():
-    # SQLite w pamięci zamiast Postgresa, do zmiany w PZ-150 (testy integracyjne)
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )
@@ -42,13 +39,6 @@ def session():
     with Session(engine) as session:
         yield session
     engine.dispose()
-
-
-@pytest.fixture
-def client(session):
-    app.dependency_overrides[get_session] = lambda: session
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def add_user(session, **changes):
@@ -127,6 +117,21 @@ def test_every_failed_login_looks_the_same(client, session, status, email, passw
         "detail": "Invalid email or password.",
         "instance": LOGIN_URL,
     }
+
+
+def test_unknown_email_takes_as_long_as_wrong_password(client, session, monkeypatch):
+    checked = []
+    monkeypatch.setattr(auth, "verify_password", lambda *args: checked.append(args))
+
+    log_in(client, email="anonim@example.com")
+
+    assert checked == [(PASSWORD, auth.DUMMY_PASSWORD_HASH)]
+
+
+def test_longest_allowed_password_works(client, session):
+    add_user(session, password_hash=hash_password("x" * 128))
+
+    assert log_in(client, password="x" * 128).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -284,6 +289,14 @@ def test_me_rejects_token_of_inactive_or_missing_user(client, session, status, u
 
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_role_change_waits_for_next_access_token(client, session):
+    add_user(session, role="driver")
+
+    headers = {"Authorization": f"Bearer {create_access_token(7, 'admin')}"}
+
+    assert client.post("/api/v1/vehicles", headers=headers, json={}).status_code == 422
 
 
 def test_me_requires_token(client):

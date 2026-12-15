@@ -44,7 +44,7 @@ Kasowanie DTC z panelu, automatyczny VIN, raport PDF, powiadomienia e-mail, impo
 | Autoryzacja | JWT (access + refresh), Argon2id, RBAC serwerowy, tokeny urządzeń | Docelowo hosting publiczny, bezpieczeństwo od startu |
 | Frontend | Vite + React + TypeScript + Tailwind CSS + shadcn/ui + TanStack Query + Recharts | Zgodne z README, szybki start |
 | Środowisko lokalne | Docker Compose: `api` + `postgres`, hot reload, healthchecki | Każdy członek zespołu uruchamia backend lokalnie |
-| CI | GitHub Actions: backend `ruff`, frontend `eslint` + `tsc` + `build` | Bramka PR = lint + build |
+| CI | GitHub Actions: backend `ruff` + `pytest` (także na PostgreSQL), frontend `eslint` + `tsc` + `build` + `vitest` | Bramka PR = lint + build + testy |
 | Hosting | Pełna Faza 6: prod obrazy, reverse proxy, HTTPS, CI/CD | Aplikacja ma być docelowo hostowana |
 | Dokumentacja | `docs/PLAN.md` po polsku, ADR-lite w `docs/adr/` | Spójność z README i komunikacją zespołu |
 
@@ -54,7 +54,7 @@ Kasowanie DTC z panelu, automatyczny VIN, raport PDF, powiadomienia e-mail, impo
 - Czasy w UTC, ISO 8601. Jednostki: `rpm`, `speed` w km/h, `coolant_temp` w °C, `load` w %.
 - Autoryzacja użytkownika: `Authorization: Bearer <jwt>`.
 - Autoryzacja urządzenia: `X-Device-Token: <token>`.
-- Idempotencja ingestu: unikalny klucz `(device_id, start_time)`; ponowny upload zwraca `200` z informacją o duplikacie zamiast tworzyć nową trasę.
+- Idempotencja ingestu: unikalny klucz `(device_id, start_time)`; ponowny upload tej samej trasy zwraca `200` z informacją o duplikacie zamiast tworzyć nową. Ta sama para z inną treścią (`end_time`, liczba próbek lub kody DTC) daje `409`, żeby ucięta trasa nie zasłoniła po cichu pełnej.
 - Paginacja list: `limit` (domyślnie 50, maks. 200) i `offset`. Downsampling telemetrii: `downsample=<n>` lub `max_points`.
 
 ### 2.2. Role i uprawnienia
@@ -206,7 +206,7 @@ Uruchamiane na PR i push do `main`:
 - Backend: `ruff check`, `ruff format --check`.
 - Frontend: `eslint`, `tsc --noEmit`, `vite build`.
 - Kontrakt: walidacja `docs/api/openapi.yaml` (check nieblokujący na starcie, wymagany przy zamykaniu Fazy 1).
-- Testy (`pytest`, `vitest`) uruchamiane lokalnie; po stabilizacji Faz 2–3 zostaną włączone jako bramka. Decyzja o włączeniu zapada w zespole i jest dopisywana tutaj.
+- Testy: `pytest` (większość na SQLite w pamięci, `test_postgres.py` na PostgreSQL 18 po migracjach) i `vitest`. Włączone 2026-12-15, wcześniej niż planowane zakończenie Faz 2–3, bo błędy ukryte przez SQLite przechodziły niezauważone.
 
 ---
 
@@ -250,7 +250,7 @@ Nakład jest orientacyjny i dopasowywany do tempa zespołu. Brak przypisań osó
 | 3 | `PZ-F3` Frontend MVP | klient z OpenAPI, login + guardy, widoki 3 ról, wykresy, importer, UX, testy | ~2–3 tygodnie | demo 3 ról na realnym API |
 | 4 | `PZ-F4` AI i analityka | Health Score v1, katalog DTC, Isolation Forest, job po ingeście, API + overlay, retrain, testy | ~1–2 tygodnie | fault trip daje niższy score i anomalie, healthy wysoki score |
 | 5 | `PZ-F5` ESP32 (placeholder) | jeden epic + szkic protokołu; stories dopiero gdy sprzęt wstanie | wg dostępności sprzętu | szkic protokołu + plik zgodny z `/api/v1/trips` |
-| 6 | `PZ-F6` Hardening i hosting | prod Dockerfile, proxy/HTTPS/CORS, backupy, CI/CD, observability, security, load test | ~1–2 tygodnie | publiczny URL HTTPS, auth działa |
+| 6 | `PZ-F6` Hardening i hosting | prod Dockerfile, proxy/HTTPS/CORS, limit rozmiaru wysyłanej trasy w proxy, backupy, CI/CD, observability, security, load test | ~1–2 tygodnie | publiczny URL HTTPS, auth działa |
 | 7 | `PZ-F7` Rozszerzenia | kasowanie DTC, VIN auto, PDF, e-mail, VCDS CSV, tuning modelu | po Fazie 6 | tylko po Fazie 6 |
 
 Zależności faz: `F1 → F2 → F3`, `F2 → F4`, `F6` po `F3` i `F4`, `F5` równolegle gdy sprzęt dostępny, `F7` na końcu. Frontend (F3) może zacząć shell UI wcześniej, ale widoki danych startują po endpointach ingestu i odczytu z F2.
@@ -317,8 +317,8 @@ Zasady:
 
 - Fixture'y `data/trips` są podstawą testów integracyjnych; nie zmieniamy ich bez ticketu.
 - Każdy bug naprawiony przez PR zawiera test regresyjny.
-- Bramka PR na starcie: lint + build. Testy w CI włączamy po stabilizacji Faz 2–3; decyzja i data dopisane w sekcji 4.6.
-- Testy uruchamiane lokalnie przed PR są obowiązkowe, nawet jeśli CI ich jeszcze nie blokuje.
+- Bramka PR: lint + build + testy (sekcja 4.6).
+- Testy uruchamiane lokalnie przed PR są obowiązkowe. Testy na PostgreSQL można zostawić CI.
 
 ---
 
@@ -334,7 +334,7 @@ Zasady:
 | Zbyt szeroki zakres MVP | Brak czasu na demo | Rozszerzenia zamrożone do F7, bramki fazowe |
 | Problemy z Postgresem lokalnie | Blokada startu | Healthcheck, named volume, `depends_on`, instrukcja resetu |
 | Sekrety w repo | Incydent bezpieczeństwa | Tylko `.env.example`, review PR, rotacja tokenów |
-| Brak testów w bramce CI | Regresje | Testy lokalne obowiązkowe, włączenie do CI po F3 |
+| Testy na SQLite nie widzą błędów PostgreSQL | Regresje | `test_postgres.py` uruchamiany w CI na PostgreSQL 18 |
 
 ---
 

@@ -80,10 +80,10 @@ Adresy zaczynają się od `/api/v1`.
 | `GET /trips`, `GET /trips/{id}` | zalogowany | od najnowszej; filtr `?vehicle_id=`; kierowca widzi tylko swoje |
 | `GET /trips/{id}/telemetry` | jak trasa | dane do wykresów; `?max_points=100` zwróci najwyżej 100 próbek |
 | `GET /dtc`, `GET /dtc/{code}` | zalogowany | filtr `?severity=`; pole `mechanic_advice` dostają tylko mechanik i admin |
-| `POST /trips/import` | mechanik, admin | treść pliku jako body, z `Content-Type: application/json` albo `text/csv` (formaty w `data/trips/README.md`); 201 to nowa trasa, 200 to trasa już zapisana |
+| `POST /trips/import` | mechanik, admin | treść pliku jako body, z `Content-Type: application/json` albo `text/csv` (formaty w `data/trips/README.md`); 201 to nowa trasa, 200 to trasa już zapisana, 409 to zapisana trasa o innej treści |
 | `POST /trips` | ESP32 | wymaga nagłówka `X-Device-Token`, frontend go nie używa |
 
-Listy przyjmują `?limit=` (domyślnie 50, najwyżej 200) i `?offset=`, a zwracają `{"total", "limit", "offset", "items"}`. Daty są w UTC.
+Listy przyjmują `?limit=` (domyślnie 50, najwyżej 200) i `?offset=` (najwyżej 1234567), a zwracają `{"total", "limit", "offset", "items"}`. Daty są w UTC.
 
 ### Czego jeszcze nie ma
 
@@ -117,7 +117,7 @@ Każdy błąd obsłużony przez API ma ten sam kształt:
 | 401 | zły e-mail lub hasło albo brak ważnego tokenu |
 | 403 | ta rola nie ma dostępu, a przy trasach także: urządzenie bez pojazdu albo VIN innego pojazdu |
 | 404 | nie istnieje albo należy do innego kierowcy |
-| 409 | taki VIN lub `device_id` już jest |
+| 409 | taki VIN lub `device_id` już jest, a przy trasach: ta sama trasa jest już zapisana z inną treścią (np. ucięta) |
 | 415 | tylko import trasy: `Content-Type` inny niż `application/json` i `text/csv` |
 | 422 | niepoprawne pola |
 
@@ -156,3 +156,14 @@ python -m pytest -q
 ruff check .
 ruff format --check .
 ```
+
+Zwykłe testy używają SQLite w pamięci i nie potrzebują bazy. `tests/test_postgres.py` sprawdza migracje i najważniejsze ścieżki na prawdziwym PostgreSQL. Bez zmiennej `TEST_DATABASE_URL` jest pomijany, a CI uruchamia go zawsze. Lokalnie, w PowerShellu (z katalogu `backend`):
+
+```powershell
+docker run -d --rm --name drivesense-test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=drivesense_test -p 127.0.0.1:55432:5432 postgres:18-alpine
+$env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:test@127.0.0.1:55432/drivesense_test"
+python -m pytest -q tests/test_postgres.py
+docker stop drivesense-test
+```
+
+Te testy **kasują całą zawartość bazy**, dlatego jej nazwa musi kończyć się na `_test`.

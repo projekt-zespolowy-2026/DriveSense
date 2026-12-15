@@ -48,7 +48,7 @@ def validate_trip_payload(payload: dict[str, Any]) -> tuple[TripIngest | None, l
 def check_canonical_fixture(filename: str, trip: TripIngest) -> list[str]:
     rules = CANONICAL_FIXTURES.get(filename)
     if rules is None:
-        return []
+        return [f"{filename}: not a canonical fixture, use --no-canonical to check only the schema"]
 
     errors: list[str] = []
 
@@ -118,6 +118,8 @@ def load_and_validate_trip(
         payload = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return [f"{path.name}: invalid JSON ({exc.msg})"]
+    except UnicodeDecodeError:
+        return [f"{path.name}: file is not UTF-8"]
     except OSError as exc:
         return [f"{path.name}: cannot read file ({exc})"]
 

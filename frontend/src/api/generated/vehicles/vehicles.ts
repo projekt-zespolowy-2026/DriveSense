@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 import {
   useMutation,
@@ -133,11 +133,11 @@ export const getListVehiclesQueryKey = (params?: ListVehiclesParams,) => {
     const queryKey = [
     `/api/v1/vehicles`, ...(params ? [params] : [])
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listVehicles>>, ErrorType<UnauthorizedResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listVehicles>>, ErrorType<UnauthorizedResponse | ValidationErrorResponse>>;
     }
 
 
-export const getListVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse>>(params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -156,7 +156,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof listVehicles>>>
-export type ListVehiclesQueryError = ErrorType<UnauthorizedResponse>
+export type ListVehiclesQueryError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>
 
 
 /**
@@ -165,7 +165,7 @@ export type ListVehiclesQueryError = ErrorType<UnauthorizedResponse>
  * **Rola:** driver, mechanic, admin.
  * @summary Lista pojazdów
  */
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params: undefined |  ListVehiclesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVehicles>>,
@@ -181,7 +181,7 @@ export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>
  * **Rola:** driver, mechanic, admin.
  * @summary Lista pojazdów
  */
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVehicles>>,
@@ -197,7 +197,7 @@ export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>
  * **Rola:** driver, mechanic, admin.
  * @summary Lista pojazdów
  */
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVehicles>>, TError> }
@@ -207,7 +207,7 @@ export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>
  * **Rola:** driver, mechanic, admin.
  * @summary Lista pojazdów
  */
-export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse>>(
+export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>, TError = ErrorType<UnauthorizedResponse | ValidationErrorResponse>>(
  params?: ListVehiclesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVehicles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVehicles>>, TError> } {
@@ -333,11 +333,11 @@ export const getGetVehicleQueryKey = (vehicleId: number,) => {
     const queryKey = [
     `/api/v1/vehicles/${vehicleId}`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getVehicle>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getVehicle>>, ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>;
     }
 
 
-export const getGetVehicleQueryOptions = <TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetVehicleQueryOptions = <TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -356,7 +356,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetVehicleQueryResult = NonNullable<Awaited<ReturnType<typeof getVehicle>>>
-export type GetVehicleQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+export type GetVehicleQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>
 
 
 /**
@@ -366,7 +366,7 @@ export type GetVehicleQueryError = ErrorType<UnauthorizedResponse | NotFoundResp
  * **Rola:** driver (własny), mechanic, admin.
  * @summary Szczegóły pojazdu
  */
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  vehicleId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getVehicle>>,
@@ -383,7 +383,7 @@ export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TE
  * **Rola:** driver (własny), mechanic, admin.
  * @summary Szczegóły pojazdu
  */
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getVehicle>>,
@@ -400,7 +400,7 @@ export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TE
  * **Rola:** driver (własny), mechanic, admin.
  * @summary Szczegóły pojazdu
  */
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError> }
@@ -411,7 +411,7 @@ export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TE
  * **Rola:** driver (własny), mechanic, admin.
  * @summary Szczegóły pojazdu
  */
-export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse | ValidationErrorResponse>>(
  vehicleId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError> } {

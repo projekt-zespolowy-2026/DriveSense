@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.1.0
  */
 
 export * from './accessTokenResponse';
@@ -53,6 +53,7 @@ export * from './registerRequest';
 export * from './telemetryResponse';
 export * from './telemetrySample';
 export * from './trip';
+export * from './tripConflictResponse';
 export * from './tripIngest';
 export * from './tripIngestResult';
 export * from './tripList';

@@ -9,6 +9,7 @@ The device connects to Wi-Fi (STA) with graceful offline fallback, synchronizes 
 ## Project Status
 
 **Implemented:**
+
 - ESP-IDF v6.1 project (`drivesense_telemetry`) targeting `esp32s3` with 4 MB Flash, 2 MB Quad PSRAM (`CONFIG_SPIRAM=y`), native `USB-Serial/JTAG` console, and boot diagnostics module ([main/chip_info.h](main/chip_info.h), [main/chip_info.c](main/chip_info.c)).
 - Custom 4 MB Flash partition table ([partitions.csv](partitions.csv)) reserving ~1.94 MB for LittleFS trip storage.
 - Modular LittleFS storage layer ([main/storage.h](main/storage.h), [main/storage.c](main/storage.c)): mounts `/storage` (auto-formats on first boot), scans for any `*.json` file via VFS (`opendir`/`readdir`), and loads payloads into PSRAM (`heap_caps_malloc` with internal RAM fallback).
@@ -19,6 +20,7 @@ The device connects to Wi-Fi (STA) with graceful offline fallback, synchronizes 
 - Host-side uploader ([tools/upload_trip.py](tools/upload_trip.py)) to pack and flash a single trip `.json` directly to the `storage` partition without recompiling C code.
 
 **Planned / In Progress:**
+
 - HTTP client (`esp_http_client`) uploading queued LittleFS trips to `POST /api/v1/trips` with `X-Device-Token` auth and Store & Forward retry (`F5-S3` / `PZ-132`).
 - TWAI (CAN 500 kbps) + OBD-II Mode 01 (1 Hz PIDs) and Mode 03 (DTC) acquisition via external CAN transceiver (`F5-S4` / `PZ-133`–`PZ-135`).
 - End-to-end integration test with canonical trip fixtures and backend (`F5-S5` / `PZ-137`).
@@ -90,6 +92,7 @@ firmware/
 ## Build, Flash & Monitor
 
 ### Prerequisites
+
 - **ESP-IDF v6.1** environment loaded (e.g., ESP-IDF 6.1 PowerShell on Windows or `. $IDF_PATH/export.sh` on Linux/macOS).
 - Waveshare ESP32-S3-Zero-M connected via USB-C (e.g., `COM5` on Windows or `/dev/ttyACM0` on Linux).
 
@@ -155,7 +158,10 @@ Trips queued in `/storage` follow the contract defined in [docs/api/openapi.yaml
 ```
 
 Key validation constraints:
+
 - `start_time` / `end_time`: UTC timestamps (`Z` or `+00:00`), `end_time >= start_time`.
 - `vin`: optional (`null` allowed) or 17-character standard VIN.
 - `dtc_codes`: unique strings matching `^P[0-9]{4}$` (max 64).
-- `telemetry`: 1 to 7200 samples with strictly continuous 1 Hz integer `t` starting at `0`, `rpm >= 0`, `speed >= 0`, `0 <= load <= 100`.
+- `telemetry`: 1 to 7200 samples with strictly continuous 1 Hz integer `t` starting at `0`, `0 <= rpm <= 20000`, `0 <= speed <= 500`, `-60 <= coolant_temp <= 250`, `0 <= load <= 100`.
+
+A repeated upload of the same trip returns `200`. `409` means the stored trip has different content: do not retry it.
