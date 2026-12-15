@@ -1,13 +1,14 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, get_current_user, get_device_by_token, require_role
+from app.api.trip_import import parse_trip, read_body
 from app.db.session import get_session
 from app.models import Device, DtcCatalog, TelemetrySample, Trip, TripDtc, Vehicle
 from app.schemas.trip import (
@@ -211,10 +212,12 @@ def ingest_trip(
 
 @router.post("/import", status_code=201, dependencies=[Depends(require_role("mechanic", "admin"))])
 def import_trip(
-    data: TripIngest,
+    body: Annotated[bytes, Depends(read_body)],
     session: Annotated[Session, Depends(get_session)],
     response: Response,
+    content_type: Annotated[str, Header()] = "",
 ) -> TripIngestResult:
+    data, source = parse_trip(body, content_type)
     device = session.scalar(select(Device).where(Device.device_id == data.device_id))
     if device is None:
         raise RequestValidationError(
@@ -226,4 +229,4 @@ def import_trip(
                 }
             ]
         )
-    return store_trip(session, device, data, "import_json", response)
+    return store_trip(session, device, data, source, response)
