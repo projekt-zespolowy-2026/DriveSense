@@ -1,4 +1,4 @@
-# Wstępna analiza projektu: System Telemetrii i Diagnostyki Pojazdowej (IoT + AI)
+# DriveSense
 
 ## Plan i rozwój
 
