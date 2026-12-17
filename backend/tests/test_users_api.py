@@ -113,7 +113,20 @@ def test_paginates_with_limit_and_offset(client, three_users):
     assert (body["total"], body["limit"], body["offset"]) == (3, 1, 1)
 
 
-@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 201}, {"offset": -1}])
+def test_list_shows_disabled_users_and_accepts_max_limit(client, session):
+    user = User(id=2, email="a@example.com", password_hash="x", role="driver", status="disabled")
+    session.add(user)
+    session.commit()
+
+    body = client.get(URL, headers=auth(), params={"limit": 200}).json()
+
+    assert [item["id"] for item in body["items"]] == [1, 2]
+    assert body["total"] == 2
+
+
+@pytest.mark.parametrize(
+    "params", [{"limit": 0}, {"limit": 201}, {"offset": -1}, {"offset": 2**63}]
+)
 def test_list_rejects_bad_params(client, params):
     assert client.get(URL, headers=auth(), params=params).status_code == 422
 
@@ -145,6 +158,17 @@ def test_admin_updates_only_sent_fields(client, three_users, change):
     assert client.get(f"{URL}/2", headers=auth()).json() == response.json()
 
 
+def test_admin_updates_both_fields_of_another_admin(client, session, three_users):
+    session.get(User, 2).role = "admin"
+    session.commit()
+    change = {"role": "driver", "status": "disabled"}
+
+    response = client.patch(f"{URL}/2", headers=auth(), json=change)
+
+    assert response.status_code == 200
+    assert response.json().items() >= change.items()
+
+
 @pytest.mark.parametrize("change", [{"role": "driver"}, {"status": "disabled"}])
 def test_admin_cannot_change_own_role_or_status(client, change):
     before = client.get(f"{URL}/1", headers=auth()).json()
@@ -173,11 +197,26 @@ def test_demoted_admin_cannot_restore_own_role_with_old_token(client, session):
 
 @pytest.mark.parametrize(
     "body",
-    [{}, {"email": "x@example.com"}, {"role": None}, {"role": "boss"}, {"status": "deleted"}],
-    ids=["empty", "only email", "null role", "unknown role", "unknown status"],
+    [
+        {},
+        {"email": "x@example.com"},
+        {"role": None},
+        {"status": None},
+        {"role": "boss"},
+        {"status": "deleted"},
+    ],
+    ids=["empty", "only email", "null role", "null status", "unknown role", "unknown status"],
 )
 def test_invalid_update_gives_422(client, three_users, body):
     assert client.patch(f"{URL}/2", headers=auth(), json=body).status_code == 422
+
+
+@pytest.mark.parametrize("user_id", [0, 2**63])
+def test_out_of_range_id_gives_422(client, user_id):
+    url = f"{URL}/{user_id}"
+
+    assert client.get(url, headers=auth()).status_code == 422
+    assert client.patch(url, headers=auth(), json={"role": "admin"}).status_code == 422
 
 
 def test_missing_user_gives_404(client):
