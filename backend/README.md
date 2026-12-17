@@ -73,8 +73,9 @@ Adresy zaczynają się od `/api/v1`.
 | --- | --- | --- |
 | `POST /auth/login`, `/auth/refresh`, `/auth/logout` | każdy | bez nagłówka `Authorization` |
 | `GET /users/me` | zalogowany | |
-| `GET /users` | admin | |
+| `GET /users`, `GET /users/{id}` | admin | |
 | `POST /users` | admin | zakłada konto z rolą; hasło ma 12–128 znaków; zajęty e-mail to 409 |
+| `PATCH /users/{id}` | admin | zmienia rolę lub status; zmiana własnej roli lub statusu to 422 |
 | `GET /vehicles`, `GET /vehicles/{id}` | zalogowany | kierowca widzi tylko swoje |
 | `POST /vehicles`, `PATCH /vehicles/{id}` | admin | |
 | `GET /devices`, `GET /devices/{id}`, `POST /devices`, `PATCH /devices/{id}` | admin | `{id}` to liczba z pola `id`, nie `device_id`; `POST /devices` zwraca też `token`, widoczny tylko w tej odpowiedzi |
@@ -89,10 +90,7 @@ Listy przyjmują `?limit=` (domyślnie 50, najwyżej 200) i `?offset=` (najwyże
 
 ### Czego jeszcze nie ma
 
-Te endpointy są w kontrakcie i mają wygenerowane hooki, ale backend ich nie obsługuje i zwróci 404 albo 405:
-
-- `POST /auth/register`,
-- `GET /users/{id}`, `PATCH /users/{id}`.
+`POST /auth/register` jest w kontrakcie i ma wygenerowany hook, ale backend go nie obsługuje i zwróci 404.
 
 `GET /trips/{id}/health` istnieje, ale zawsze zwraca 404, bo raportów Health Score jeszcze nie liczymy. Pokaż wtedy „brak raportu”, a nie błąd.
 

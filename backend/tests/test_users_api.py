@@ -125,3 +125,72 @@ def test_only_admin_can_list(client, role):
 
 def test_list_requires_token(client):
     assert client.get(URL).status_code == 401
+
+
+def test_admin_gets_user(client, three_users):
+    body = client.get(f"{URL}/2", headers=auth()).json()
+
+    assert body.pop("created_at")
+    assert body == {"id": 2, "email": "u2@example.com", "role": "driver", "status": "active"}
+
+
+@pytest.mark.parametrize("change", [{"role": "mechanic"}, {"status": "disabled"}])
+def test_admin_updates_only_sent_fields(client, three_users, change):
+    before = client.get(f"{URL}/2", headers=auth()).json()
+
+    response = client.patch(f"{URL}/2", headers=auth(), json=change)
+
+    assert response.status_code == 200
+    assert response.json() == before | change
+    assert client.get(f"{URL}/2", headers=auth()).json() == response.json()
+
+
+@pytest.mark.parametrize("change", [{"role": "driver"}, {"status": "disabled"}])
+def test_admin_cannot_change_own_role_or_status(client, change):
+    before = client.get(f"{URL}/1", headers=auth()).json()
+
+    response = client.patch(f"{URL}/1", headers=auth(), json=change)
+
+    assert response.status_code == 422
+    assert [error["field"] for error in response.json()["errors"]] == list(change)
+    assert client.get(f"{URL}/1", headers=auth()).json() == before
+
+
+def test_admin_can_resend_own_unchanged_values(client):
+    body = {"role": "admin", "status": "active"}
+
+    assert client.patch(f"{URL}/1", headers=auth(), json=body).status_code == 200
+
+
+def test_demoted_admin_cannot_restore_own_role_with_old_token(client, session):
+    session.get(User, 1).role = "driver"
+    session.commit()
+
+    response = client.patch(f"{URL}/1", headers=auth(), json={"role": "admin"})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"email": "x@example.com"}, {"role": None}, {"role": "boss"}, {"status": "deleted"}],
+    ids=["empty", "only email", "null role", "unknown role", "unknown status"],
+)
+def test_invalid_update_gives_422(client, three_users, body):
+    assert client.patch(f"{URL}/2", headers=auth(), json=body).status_code == 422
+
+
+def test_missing_user_gives_404(client):
+    assert client.get(f"{URL}/999", headers=auth()).status_code == 404
+    assert client.patch(f"{URL}/999", headers=auth(), json={"role": "admin"}).status_code == 404
+
+
+@pytest.mark.parametrize("role", ["driver", "mechanic"])
+def test_only_admin_can_get_and_update(client, role):
+    assert client.get(f"{URL}/1", headers=auth(role)).status_code == 403
+    assert client.patch(f"{URL}/1", headers=auth(role), json={"role": "admin"}).status_code == 403
+
+
+def test_get_and_update_require_token(client):
+    assert client.get(f"{URL}/1").status_code == 401
+    assert client.patch(f"{URL}/1", json={"role": "admin"}).status_code == 401

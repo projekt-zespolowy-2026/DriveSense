@@ -1,6 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,9 +16,11 @@ from app.api.deps import (
 from app.core.security import hash_password
 from app.db.session import get_session
 from app.models import User
-from app.schemas.user import UserCreate, UserList, UserResponse
+from app.schemas.user import UserCreate, UserList, UserResponse, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["users"], dependencies=[Depends(get_current_user)])
+
+UserId = Annotated[int, Path(ge=1, le=1234567)]
 
 
 @router.get("/me", response_model=UserResponse)
@@ -60,4 +63,42 @@ def create_user(
     except IntegrityError:
         session.rollback()
         raise HTTPException(409, f"User with email {data.email} already exists.") from None
+    return user
+
+
+def find_user(session: Session, user_id: int) -> User:
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, f"User {user_id} does not exist.")
+    return user
+
+
+@router.get(
+    "/{user_id}", response_model=UserResponse, dependencies=[Depends(require_role("admin"))]
+)
+def get_user(user_id: UserId, session: Annotated[Session, Depends(get_session)]) -> User:
+    return find_user(session, user_id)
+
+
+@router.patch("/{user_id}", response_model=UserResponse)
+def update_user(
+    user_id: UserId,
+    data: UserUpdate,
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    session: Annotated[Session, Depends(get_session)],
+) -> User:
+    user = find_user(session, user_id)
+    for field, value in data.model_dump(exclude_unset=True).items():
+        if user.id == current_user.id and value != getattr(user, field):
+            raise RequestValidationError(
+                [
+                    {
+                        "loc": ("body", field),
+                        "type": "own_account",
+                        "msg": "You cannot change your own role or status.",
+                    }
+                ]
+            )
+        setattr(user, field, value)
+    session.commit()
     return user

@@ -534,6 +534,7 @@ export const getUpdateUserUrl = (userId: number,) => {
 /**
  * Pominięte pola zostają bez zmian. Użytkowników się nie usuwa, tylko ustawia
  * `status: disabled`. Nowa rola zadziała od następnego access tokenu (do 15 minut).
+ * Próba zmiany własnej roli lub statusu daje 422, żeby admin nie odciął się od panelu.
  *
  * **Rola:** admin.
  * @summary Zmiana roli lub statusu użytkownika
@@ -591,6 +592,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * Pominięte pola zostają bez zmian. Użytkowników się nie usuwa, tylko ustawia
  * `status: disabled`. Nowa rola zadziała od następnego access tokenu (do 15 minut).
+ * Próba zmiany własnej roli lub statusu daje 422, żeby admin nie odciął się od panelu.
  *
  * **Rola:** admin.
  * @summary Zmiana roli lub statusu użytkownika
