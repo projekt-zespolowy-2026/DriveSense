@@ -1,14 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, get_current_user, unauthorized_error
+from app.api.deps import CurrentUser, get_current_user, require_role, unauthorized_error
+from app.core.security import hash_password
 from app.db.session import get_session
 from app.models import User
-from app.schemas.user import UserResponse
+from app.schemas.user import UserCreate, UserResponse
 
-# domyślnie zamknięte: każdy endpoint w tym routerze wymaga tokenu (docs/adr/auth.md)
 router = APIRouter(prefix="/users", tags=["users"], dependencies=[Depends(get_current_user)])
 
 
@@ -18,7 +19,26 @@ def get_me(
     session: Annotated[Session, Depends(get_session)],
 ) -> User:
     user = session.get(User, current_user.id)
-    # token może być jeszcze ważny, a konto już usunięte lub zablokowane
     if user is None or user.status != "active":
         raise unauthorized_error()
+    return user
+
+
+@router.post(
+    "",
+    response_model=UserResponse,
+    status_code=201,
+    dependencies=[Depends(require_role("admin"))],
+)
+def create_user(
+    data: UserCreate,
+    session: Annotated[Session, Depends(get_session)],
+) -> User:
+    user = User(email=data.email, password_hash=hash_password(data.password), role=data.role)
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(409, f"User with email {data.email} already exists.") from None
     return user

@@ -1,10 +1,12 @@
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
+
+from app.schemas.user import Email
 
 
 class LoginRequest(BaseModel):
-    email: Annotated[EmailStr, AfterValidator(str.lower)]
+    email: Email
     password: str = Field(max_length=128)
 
 

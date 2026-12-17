@@ -1,9 +1,16 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 Role = Literal["driver", "mechanic", "admin"]
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
+
+
+class UserCreate(BaseModel):
+    email: Email
+    password: str = Field(min_length=12, max_length=128)
+    role: Role
 
 
 class UserResponse(BaseModel):
