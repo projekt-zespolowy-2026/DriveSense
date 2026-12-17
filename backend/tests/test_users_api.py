@@ -86,3 +86,42 @@ def test_only_admin_can_create(client, role):
 
 def test_create_requires_token(client):
     assert client.post(URL, json=NEW_USER).status_code == 401
+
+
+@pytest.fixture
+def three_users(session):
+    session.add_all(
+        User(id=i, email=f"u{i}@example.com", password_hash="x", role="driver") for i in (2, 3)
+    )
+    session.commit()
+
+
+def test_admin_lists_users_sorted_by_id(client, session, three_users):
+    session.connection().exec_driver_sql("PRAGMA reverse_unordered_selects = ON")
+
+    body = client.get(URL, headers=auth()).json()
+
+    assert [item["id"] for item in body["items"]] == [1, 2, 3]
+    assert (body["total"], body["limit"], body["offset"]) == (3, 50, 0)
+    assert set(body["items"][0]) == {"id", "email", "role", "status", "created_at"}
+
+
+def test_paginates_with_limit_and_offset(client, three_users):
+    body = client.get(URL, headers=auth(), params={"limit": 1, "offset": 1}).json()
+
+    assert [item["id"] for item in body["items"]] == [2]
+    assert (body["total"], body["limit"], body["offset"]) == (3, 1, 1)
+
+
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 201}, {"offset": -1}])
+def test_list_rejects_bad_params(client, params):
+    assert client.get(URL, headers=auth(), params=params).status_code == 422
+
+
+@pytest.mark.parametrize("role", ["driver", "mechanic"])
+def test_only_admin_can_list(client, role):
+    assert client.get(URL, headers=auth(role)).status_code == 403
+
+
+def test_list_requires_token(client):
+    assert client.get(URL).status_code == 401

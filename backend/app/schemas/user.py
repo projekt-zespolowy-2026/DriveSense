@@ -22,3 +22,10 @@ class UserResponse(BaseModel):
     role: Role
     status: Literal["active", "disabled"]
     created_at: datetime
+
+
+class UserList(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[UserResponse]

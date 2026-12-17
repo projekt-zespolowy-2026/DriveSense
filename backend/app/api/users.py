@@ -1,14 +1,21 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, get_current_user, require_role, unauthorized_error
+from app.api.deps import (
+    CurrentUser,
+    Offset,
+    get_current_user,
+    require_role,
+    unauthorized_error,
+)
 from app.core.security import hash_password
 from app.db.session import get_session
 from app.models import User
-from app.schemas.user import UserCreate, UserResponse
+from app.schemas.user import UserCreate, UserList, UserResponse
 
 router = APIRouter(prefix="/users", tags=["users"], dependencies=[Depends(get_current_user)])
 
@@ -22,6 +29,18 @@ def get_me(
     if user is None or user.status != "active":
         raise unauthorized_error()
     return user
+
+
+@router.get("", response_model=UserList, dependencies=[Depends(require_role("admin"))])
+def list_users(
+    session: Annotated[Session, Depends(get_session)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Offset = 0,
+) -> UserList:
+    total = session.scalar(select(func.count()).select_from(User))
+    users = session.scalars(select(User).order_by(User.id).limit(limit).offset(offset))
+    items = [UserResponse.model_validate(user) for user in users]
+    return UserList(total=total, limit=limit, offset=offset, items=items)
 
 
 @router.post(

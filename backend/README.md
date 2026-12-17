@@ -73,6 +73,7 @@ Adresy zaczynają się od `/api/v1`.
 | --- | --- | --- |
 | `POST /auth/login`, `/auth/refresh`, `/auth/logout` | każdy | bez nagłówka `Authorization` |
 | `GET /users/me` | zalogowany | |
+| `GET /users` | admin | |
 | `POST /users` | admin | zakłada konto z rolą; hasło ma 12–128 znaków; zajęty e-mail to 409 |
 | `GET /vehicles`, `GET /vehicles/{id}` | zalogowany | kierowca widzi tylko swoje |
 | `POST /vehicles`, `PATCH /vehicles/{id}` | admin | |
@@ -91,7 +92,7 @@ Listy przyjmują `?limit=` (domyślnie 50, najwyżej 200) i `?offset=` (najwyże
 Te endpointy są w kontrakcie i mają wygenerowane hooki, ale backend ich nie obsługuje i zwróci 404 albo 405:
 
 - `POST /auth/register`,
-- `GET /users`, `GET /users/{id}`, `PATCH /users/{id}`.
+- `GET /users/{id}`, `PATCH /users/{id}`.
 
 `GET /trips/{id}/health` istnieje, ale zawsze zwraca 404, bo raportów Health Score jeszcze nie liczymy. Pokaż wtedy „brak raportu”, a nie błąd.
 
