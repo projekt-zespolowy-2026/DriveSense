@@ -177,8 +177,8 @@ $env:INTEGRATION_DATABASE_URL = $env:TEST_DATABASE_URL
 python -m pytest -q tests/integration
 ```
 
-Bez `INTEGRATION_DATABASE_URL` pytest pomija ten zestaw. Zmienna jest osobna, aby
-testy integracyjne można było uruchamiać lokalnie niezależnie od testów migracji w CI.
+CI ustawia obie zmienne na tę samą bazę PostgreSQL i uruchamia testy integracyjne razem z testami migracji.
+Lokalnie bez `INTEGRATION_DATABASE_URL` pytest pomija testy integracyjne.
 Użyj PostgreSQL z nazwą bazy zakończoną na `_test` i uprawnieniami do tworzenia schematów.
 Każdy test dostaje własny schemat z tabelami modeli. Po teście usuwany jest cały ten schemat,
 również po zatwierdzeniu zmian przez API.
