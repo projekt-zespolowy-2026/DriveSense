@@ -1,8 +1,4 @@
 import pytest
-from sqlalchemy import select
-
-from app.db.seed import SeedSettings, seed
-from app.models import Trip, User
 
 API = "/api/v1"
 
@@ -58,25 +54,6 @@ def test_only_admin_can_list_users_and_devices(client, make_user, login, role, e
 
     for path in ("users", "devices"):
         assert client.get(f"{API}/{path}", headers=headers).status_code == expected
-
-
-@pytest.fixture
-def seeded_trips(session):
-    password = "seed-test-password"
-    seed(
-        session,
-        SeedSettings(
-            _env_file=None,
-            seed_driver_password=password,
-            seed_mechanic_password=password,
-            seed_admin_password=password,
-        ),
-    )
-    session.commit()
-    users = {user.role: user for user in session.scalars(select(User))}
-    trip_ids = set(session.scalars(select(Trip.id)))
-    assert trip_ids
-    return users, password, trip_ids
 
 
 @pytest.mark.parametrize("role", ["driver", "mechanic", "admin"])

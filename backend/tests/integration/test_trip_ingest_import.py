@@ -54,6 +54,25 @@ def test_trip_saved_once(client, session, device, make_user, login, filename, pa
     assert list(session.scalars(select(TripDtc.dtc_code))) == payload["dtc_codes"]
 
 
+def test_import_recognizes_device_trip_and_rejects_conflict(
+    client, session, device, make_user, login
+):
+    payload = json.loads((FIXTURES / "trip_healthy.json").read_text(encoding="utf-8"))
+    first = client.post(TRIPS, headers=TOKEN, json=payload)
+    assert first.status_code == 201
+    trip = first.json()["trip"]
+    headers = login(make_user("mechanic"))
+    retry = client.post(TRIPS + "/import", headers=headers, json=payload)
+    assert retry.status_code == 200
+    assert retry.json() == {"duplicate": True, "trip": trip}
+
+    payload["dtc_codes"] = ["P0115"]
+    conflict = client.post(TRIPS + "/import", headers=headers, json=payload)
+    assert conflict.status_code == 409
+    assert session.scalars(select(Trip.id)).one() == trip["id"]
+    assert session.scalar(select(TripDtc.dtc_code)) is None
+
+
 @pytest.mark.parametrize("reason", ["revoked", "unassigned", "wrong_vin"])
 def test_forbidden_ingest(client, session, device, reason):
     payload = json.loads((FIXTURES / "trip_healthy.json").read_text(encoding="utf-8"))

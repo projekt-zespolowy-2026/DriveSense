@@ -2,12 +2,13 @@ import os
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, make_url
+from sqlalchemy import create_engine, make_url, select
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.core.security import hash_password
-from app.models import User
+from app.db.seed import SeedSettings, seed
+from app.models import Trip, User
 
 PASSWORD = "integration-password"
 
@@ -67,3 +68,22 @@ def login(client):
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
     return authenticate
+
+
+@pytest.fixture
+def seeded_trips(session):
+    password = "seed-test-password"
+    seed(
+        session,
+        SeedSettings(
+            _env_file=None,
+            seed_driver_password=password,
+            seed_mechanic_password=password,
+            seed_admin_password=password,
+        ),
+    )
+    session.commit()
+    users = {user.role: user for user in session.scalars(select(User))}
+    trip_ids = set(session.scalars(select(Trip.id)))
+    assert trip_ids
+    return users, password, trip_ids
