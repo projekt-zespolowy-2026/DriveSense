@@ -167,3 +167,25 @@ docker stop drivesense-test
 ```
 
 Te testy **kasują całą zawartość bazy**, dlatego jej nazwa musi kończyć się na `_test`.
+
+### Testy integracyjne (PZ-150)
+
+Uruchom kontener testowy z przykładu powyżej. Przed jego zatrzymaniem wykonaj w katalogu `backend`:
+
+```powershell
+$env:INTEGRATION_DATABASE_URL = $env:TEST_DATABASE_URL
+python -m pytest -q tests/integration
+```
+
+CI ustawia obie zmienne na tę samą bazę PostgreSQL i uruchamia testy integracyjne razem z testami migracji.
+Lokalnie bez `INTEGRATION_DATABASE_URL` pytest pomija testy integracyjne.
+Użyj PostgreSQL z nazwą bazy zakończoną na `_test` i uprawnieniami do tworzenia schematów.
+Każdy test dostaje własny schemat z tabelami modeli. Po teście usuwany jest cały ten schemat,
+również po zatwierdzeniu zmian przez API.
+
+- `session` i `client` korzystają z tego samego schematu. Każde żądanie ma własną sesję.
+- `make_user("driver")` tworzy i zapisuje użytkownika. Możesz podać inną rolę,
+  `status="disabled"`, adres `email` lub hasło `password`.
+- `headers = login(user)` loguje przez API i zwraca nagłówek Bearer do użycia jako
+  `headers=headers`. Klient zachowuje ciasteczko odświeżania ostatnio zalogowanego konta.
+  Jeśli zmienisz hasło przy tworzeniu konta, przekaż je również do `login`.
