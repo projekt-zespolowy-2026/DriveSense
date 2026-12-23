@@ -30,7 +30,7 @@ Wszystkie komendy uruchamiaj z katalogu głównego repozytorium.
    docker compose exec api python -m app.db.seed
    ```
 
-4. Sprawdź, czy działa: <http://localhost:8000/health> zwraca `{"status":"ok"}`. Potem wypróbuj API w Swaggerze:
+4. Sprawdź, czy działa: <http://localhost:8000/health> zwraca `{"status":"ok"}`. Gotowość bazy po migracji sprawdzisz przez `GET /ready` (200 lub 503). Potem wypróbuj API w Swaggerze:
    - <http://localhost:8000/contract> pokazuje cały plan API, także to, czego backend [jeszcze nie ma](#czego-jeszcze-nie-ma),
    - <http://localhost:8000/docs> pokazuje tylko to, co już działa.
 
@@ -55,6 +55,8 @@ W katalogu `frontend/` uruchom `npm ci` (za pierwszym razem), a potem `npm run d
 Hooki i typy są wygenerowane z kontraktu w `frontend/src/api/generated` (opis w [frontend/README.md](../frontend/README.md)). Po zalogowaniu same dodają nagłówek `Authorization` i odświeżają sesję.
 
 Wyjątek: wygenerowane `importTrip` zamienia CSV na tekst JSON i nie ustawia `Content-Type`, więc backend odrzuci taki plik. Trasę z pliku wyślij przez `apiFetch` z `frontend/src/api/mutator.ts`: plik jako `body` i nagłówek `Content-Type: text/csv` albo `application/json`.
+
+Obie ścieżki zapisu tras akceptują różnicę do 5 sekund między ostatnią próbką a czasem trwania trasy.
 
 ### Logowanie
 

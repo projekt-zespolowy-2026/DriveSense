@@ -8,12 +8,13 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.deps import CurrentUser, get_current_user, require_role
+from app.api.deps import CurrentUser, get_current_user, get_token_user, require_role
 from app.api.errors import register_error_handlers
 from app.core.config import settings
 from app.core.security import create_access_token, create_refresh_token
 
 app = FastAPI()
+app.dependency_overrides[get_current_user] = get_token_user
 register_error_handlers(app)
 
 

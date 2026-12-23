@@ -12,7 +12,7 @@ URL = "/api/v1/devices"
 
 
 @pytest.fixture
-def session():
+def session(token_only):
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )

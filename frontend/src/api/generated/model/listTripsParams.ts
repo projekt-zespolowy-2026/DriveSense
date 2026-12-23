@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.1.0
+ * OpenAPI spec version: 1.2.0
  */
 import type { LimitParameter } from './limitParameter';
 import type { OffsetParameter } from './offsetParameter';
@@ -30,13 +30,13 @@ export type ListTripsParams = {
   /**
    * Ile elementów pominąć od początku.
    * @minimum 0
-   * @maximum 1234567
+   * @maximum 9007199254740991
    */
   offset?: OffsetParameter;
   /**
    * Tylko trasy tego pojazdu (dla drivera pojazd musi być jego).
    * @minimum 1
-   * @maximum 1234567
+   * @maximum 9007199254740991
    */
   vehicle_id?: number;
 };

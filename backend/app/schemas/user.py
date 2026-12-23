@@ -1,11 +1,24 @@
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, model_validator
 
 Role = Literal["driver", "mechanic", "admin"]
 UserStatus = Literal["active", "disabled"]
-Email = Annotated[EmailStr, AfterValidator(str.lower)]
+EMAIL_PATTERN = re.compile(
+    r"^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@"
+    r"(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$"
+)
+
+
+def validate_email(value: object) -> str:
+    if not isinstance(value, str) or not EMAIL_PATTERN.fullmatch(value.strip()):
+        raise ValueError("Invalid email address.")
+    return value.strip().lower()
+
+
+Email = Annotated[EmailStr, BeforeValidator(validate_email)]
 
 
 class UserCreate(BaseModel):

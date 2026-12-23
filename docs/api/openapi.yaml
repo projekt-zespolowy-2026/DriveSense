@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: DriveSense API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     API systemu telemetrii i diagnostyki pojazdu. To jest źródło prawdy dla
     backendu i frontendu (zasady zmian: docs/adr/contract-versioning.md).
@@ -271,8 +271,9 @@ paths:
       summary: Zmiana roli lub statusu użytkownika
       description: |
         Pominięte pola zostają bez zmian. Użytkowników się nie usuwa, tylko ustawia
-        `status: disabled`. Nowa rola zadziała od następnego access tokenu (do 15 minut).
-        Próba zmiany własnej roli lub statusu daje 422, żeby admin nie odciął się od panelu.
+        `status: disabled`. Po wyłączeniu konta lub zmianie roli stary token zwraca 401.
+        Zmiana własnej roli lub statusu daje 422. Odebranie uprawnień ostatniemu
+        aktywnemu administratorowi daje 409.
 
         **Rola:** admin.
       requestBody:
@@ -296,6 +297,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/ValidationError"
 
@@ -561,8 +564,9 @@ paths:
         wysłanie tej samej trasy nie tworzy duplikatu. Zwraca 200 z `duplicate: true` i trasą,
         która już jest zapisana, także gdy urządzenie przepięto potem do innego pojazdu.
         Nowa trasa daje 201 z `duplicate: false`.
+        Czas ostatniej próbki może różnić się od czasu trwania trasy o najwyżej 5 sekund (422).
 
-        **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inną liczbę próbek albo inne
+        **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inny VIN, inne próbki lub inne
         kody DTC, odpowiedź to 409 i nic się nie zmienia. Urządzenie nie powinno wtedy
         ponawiać wysyłki, bo wynik będzie ten sam.
 
@@ -578,65 +582,29 @@ paths:
               $ref: "#/components/schemas/TripIngest"
             examples:
               healthy:
-                summary: Zdrowa trasa, bez DTC (skrót)
-                description: |
-                  Początek `data/trips/trip_healthy.json`. Pełna trasa ma 300 próbek (t = 0...299),
-                  tu są tylko pierwsze trzy. Prawdziwy request nie może pomijać próbek.
+                summary: Krótka trasa bez DTC
                 value:
                   device_id: ESP32
                   vin: WVGZZZ1TZ6W121203
-                  start_time: "2026-11-01T11:01:40Z"
-                  end_time: "2026-11-01T11:06:40Z"
+                  start_time: "2026-11-04T11:01:40Z"
+                  end_time: "2026-11-04T11:01:42Z"
                   dtc_codes: []
                   telemetry:
                     - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
                     - { t: 1, rpm: 248, speed: 0, coolant_temp: 42, load: 96 }
                     - { t: 2, rpm: 256, speed: 0, coolant_temp: 42, load: 92 }
               fault_p0115:
-                summary: Trasa z P0115 i skokami temperatury (skrót)
-                description: |
-                  Fragment `data/trips/trip_fault_p0115.json`. Od t = 181 `coolant_temp` skacze
-                  między -40 a 125 (uszkodzony czujnik). Pełna trasa ma 300 próbek, tu są
-                  początek i kilka próbek wokół pierwszych skoków (t pomija wartości między
-                  2 a 180 i między 181 a 188). Prawdziwy request nie może pomijać próbek.
+                summary: Krótka trasa z P0115 i skokiem temperatury
                 value:
                   device_id: ESP32
                   vin: WVGZZZ1TZ6W121203
-                  start_time: "2026-11-02T11:01:40Z"
-                  end_time: "2026-11-02T11:06:40Z"
+                  start_time: "2026-11-05T11:01:40Z"
+                  end_time: "2026-11-05T11:01:42Z"
                   dtc_codes: [P0115]
                   telemetry:
-                    - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }
-                    - { t: 1, rpm: 237, speed: 0, coolant_temp: 42, load: 96 }
-                    - { t: 2, rpm: 251, speed: 0, coolant_temp: 42, load: 93 }
-                    - {
-                        t: 180,
-                        rpm: 1877,
-                        speed: 76,
-                        coolant_temp: 57,
-                        load: 49,
-                      }
-                    - {
-                        t: 181,
-                        rpm: 1867,
-                        speed: 75,
-                        coolant_temp: -40,
-                        load: 55,
-                      }
-                    - {
-                        t: 188,
-                        rpm: 1879,
-                        speed: 76,
-                        coolant_temp: 125,
-                        load: 50,
-                      }
-                    - {
-                        t: 189,
-                        rpm: 1874,
-                        speed: 76,
-                        coolant_temp: -40,
-                        load: 53,
-                      }
+                    - { t: 0, rpm: 1877, speed: 76, coolant_temp: 57, load: 49 }
+                    - { t: 1, rpm: 1867, speed: 75, coolant_temp: -40, load: 55 }
+                    - { t: 2, rpm: 1879, speed: 76, coolant_temp: 125, load: 50 }
       responses:
         "200":
           description: "Trasa już istniała, nic nie zapisano (`duplicate: true`)."
@@ -679,7 +647,7 @@ paths:
             type: integer
             format: int64
             minimum: 1
-            maximum: 1234567
+            maximum: 9007199254740991
       responses:
         "200":
           description: Strona tras w zakresie roli.
@@ -702,7 +670,7 @@ paths:
         na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
         Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
         `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
-        Ta sama para, ale inny `end_time`, liczba próbek albo kody DTC, daje 409.
+        Ta sama para, ale inny `end_time`, VIN, wartości lub liczba próbek albo kody DTC, daje 409.
         Ostatnia próbka może być najwyżej 5 sekund przed `end_time` lub po nim, inaczej plik
         jest odrzucany (422), bo jest ucięty albo ma zły czas trasy.
 
@@ -960,7 +928,7 @@ components:
       schema:
         type: integer
         minimum: 0
-        maximum: 1234567
+        maximum: 9007199254740991
         default: 0
     UserId:
       name: user_id
@@ -970,7 +938,7 @@ components:
         type: integer
         format: int64
         minimum: 1
-        maximum: 1234567
+        maximum: 9007199254740991
     VehicleId:
       name: vehicle_id
       in: path
@@ -979,7 +947,7 @@ components:
         type: integer
         format: int64
         minimum: 1
-        maximum: 1234567
+        maximum: 9007199254740991
     DeviceId:
       name: device_pk
       in: path
@@ -989,7 +957,7 @@ components:
         type: integer
         format: int64
         minimum: 1
-        maximum: 1234567
+        maximum: 9007199254740991
     TripId:
       name: trip_id
       in: path
@@ -998,7 +966,7 @@ components:
         type: integer
         format: int64
         minimum: 1
-        maximum: 1234567
+        maximum: 9007199254740991
     DtcCodeParam:
       name: code
       in: path
@@ -1254,12 +1222,14 @@ components:
           examples: [Touran]
         year:
           type: integer
+          minimum: 0
+          maximum: 9999
           examples: [2006]
         owner_id:
           type: [integer, "null"]
           format: int64
           minimum: 1
-          maximum: 1234567
+          maximum: 9007199254740991
           description: Właściciel pojazdu (User); `null`, gdy nieprzypisany.
           examples: [17]
         status:
@@ -1283,7 +1253,7 @@ components:
           type: [integer, "null"]
           format: int64
           minimum: 1
-          maximum: 1234567
+          maximum: 9007199254740991
           description: Przypisany pojazd, bez niego ingest jest odrzucany (403).
           examples: [3]
         status:
@@ -1505,7 +1475,7 @@ components:
         email:
           type: string
           format: email
-          description: Zapisywany małymi literami; musi być unikalny.
+          description: Adres ASCII zgodny z formularzem logowania. Zapisywany małymi literami, unikalny.
           examples: [jan.kowalski@example.com]
         password:
           type: string
@@ -1671,8 +1641,8 @@ components:
       examples:
         - device_id: ESP32
           vin: WVGZZZ1TZ6W121203
-          start_time: "2026-11-01T11:01:40Z"
-          end_time: "2026-11-01T11:06:40Z"
+          start_time: "2026-11-04T11:01:40Z"
+          end_time: "2026-11-04T11:01:42Z"
           dtc_codes: []
           telemetry:
             - { t: 0, rpm: 0, speed: 0, coolant_temp: 42, load: 0 }

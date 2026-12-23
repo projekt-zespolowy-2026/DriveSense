@@ -15,7 +15,7 @@ ALL_CODES = sorted(entry.code for entry in CATALOG)
 
 
 @pytest.fixture
-def session():
+def session(token_only):
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )

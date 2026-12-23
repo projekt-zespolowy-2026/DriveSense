@@ -2,9 +2,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.limits import MAX_SAFE_INTEGER
+
 VehicleStatus = Literal["active", "inactive"]
 Year = Annotated[int, Field(ge=0, le=9999)]
-OwnerId = Annotated[int, Field(ge=1, le=1234567)]
+OwnerId = Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER)]
 # Postgres nie zapisze znaku NUL w tekście, więc odrzucamy go już tutaj
 NO_NUL = r"^[^\x00]*$"
 Text = Annotated[str, Field(pattern=NO_NUL)]

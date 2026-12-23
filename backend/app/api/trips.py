@@ -8,9 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, Offset, get_current_user, get_device_by_token, require_role
-from app.api.trip_import import parse_trip, read_body
+from app.api.trip_import import check_duration, parse_trip, read_body
 from app.db.session import get_session
 from app.models import Device, DtcCatalog, TelemetrySample, Trip, TripDtc, Vehicle
+from app.schemas.limits import MAX_SAFE_INTEGER
 from app.schemas.trip import (
     TelemetryResponse,
     TripIngestResult,
@@ -22,7 +23,7 @@ from app.schemas.trip_ingest import TripIngest
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
-TripId = Annotated[int, Path(ge=1, le=1234567)]
+TripId = Annotated[int, Path(ge=1, le=MAX_SAFE_INTEGER)]
 
 
 def check_device_id(device: Device, trip: TripIngest) -> None:
@@ -47,11 +48,20 @@ def check_same_content(session: Session, trip: Trip, data: TripIngest) -> None:
     same_end = session.scalar(
         select(Trip.id).where(Trip.id == trip.id, Trip.end_time == data.end_time)
     )
-    samples = session.scalar(
-        select(func.count()).select_from(TelemetrySample).where(TelemetrySample.trip_id == trip.id)
-    )
+    samples = session.execute(
+        select(
+            TelemetrySample.t,
+            TelemetrySample.rpm,
+            TelemetrySample.speed,
+            TelemetrySample.coolant_temp,
+            TelemetrySample.load,
+        )
+        .where(TelemetrySample.trip_id == trip.id)
+        .order_by(TelemetrySample.t)
+    ).all()
+    incoming = [(s.t, s.rpm, s.speed, s.coolant_temp, s.load) for s in data.telemetry]
     codes = set(session.scalars(select(TripDtc.dtc_code).where(TripDtc.trip_id == trip.id)))
-    if not same_end or samples != len(data.telemetry) or codes != set(data.dtc_codes):
+    if not same_end or samples != incoming or trip.vin != data.vin or codes != set(data.dtc_codes):
         raise HTTPException(
             409, f"Trip {trip.id} has the same device_id and start_time, but different content."
         )
@@ -108,7 +118,7 @@ def save_trip(session: Session, device: Device, data: TripIngest, source: TripSo
 def list_trips(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
-    vehicle_id: Annotated[int | None, Query(ge=1, le=1234567)] = None,
+    vehicle_id: Annotated[int | None, Query(ge=1, le=MAX_SAFE_INTEGER)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Offset = 0,
 ) -> TripList:
@@ -203,6 +213,7 @@ def store_trip(
     session: Session, device: Device, data: TripIngest, source: TripSource, response: Response
 ) -> TripIngestResult:
     check_device_id(device, data)
+    check_duration(data)
     trip = find_trip(session, data.device_id, data.start_time)
     if trip is None:
         check_vehicle(session, device, data)

@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_token, hash_device_token
 from app.db.session import get_session
-from app.models import Device
+from app.models import Device, User
+from app.schemas.limits import MAX_SAFE_INTEGER
 from app.schemas.user import Role
 
 bearer_scheme = HTTPBearer(scheme_name="BearerAuth", auto_error=False)
@@ -18,7 +19,7 @@ device_token_scheme = APIKeyHeader(
 )
 
 # górny limit, liczba większa od bigint kończy się w bazie błędem 500
-Offset = Annotated[int, Query(ge=0, le=1234567)]
+Offset = Annotated[int, Query(ge=0, le=MAX_SAFE_INTEGER)]
 
 
 class CurrentUser(NamedTuple):
@@ -32,7 +33,7 @@ def unauthorized_error() -> HTTPException:
     )
 
 
-def get_current_user(
+def get_token_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> CurrentUser:
     unauthorized = unauthorized_error()
@@ -45,9 +46,19 @@ def get_current_user(
     except (jwt.InvalidTokenError, KeyError, ValueError):
         raise unauthorized from None
 
-    if user.role not in get_args(Role):
+    if not 1 <= user.id <= MAX_SAFE_INTEGER or user.role not in get_args(Role):
         raise unauthorized
     return user
+
+
+def get_current_user(
+    token_user: Annotated[CurrentUser, Depends(get_token_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> CurrentUser:
+    user = session.get(User, token_user.id)
+    if user is None or user.status != "active" or user.role != token_user.role:
+        raise unauthorized_error()
+    return token_user
 
 
 def get_device_by_token(

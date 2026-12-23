@@ -22,7 +22,7 @@ def test_refresh_uses_current_role(client, session, make_user, login):
 
     user.role = "admin"
     session.commit()
-    assert client.get(f"{API}/users", headers=original).status_code == 403
+    assert client.get(f"{API}/users", headers=original).status_code == 401
 
     response = client.post(f"{API}/auth/refresh")
     assert response.status_code == 200
@@ -84,3 +84,13 @@ def test_driver_cannot_discover_another_drivers_trips(client, seeded_trips, make
             hidden = client.get(path, headers=headers)
             assert hidden.status_code == 404
             assert hidden.json()["detail"] == f"Trip {trip_id} does not exist."
+
+
+def test_disabled_admin_cannot_disable_other_admin(client, make_user, login):
+    first, second = make_user("admin"), make_user("admin")
+    a, b = login(first), login(second)
+    change = {"status": "disabled"}
+    assert client.patch(f"{API}/users/{second.id}", headers=a, json=change).status_code == 200
+    assert client.get(f"{API}/users", headers=b).status_code == 401
+    assert client.patch(f"{API}/users/{first.id}", headers=b, json=change).status_code == 401
+    assert client.get(f"{API}/users", headers=a).status_code == 200

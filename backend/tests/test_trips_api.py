@@ -21,7 +21,7 @@ FIXTURES = Path(__file__).parents[2] / "data" / "trips"
 
 
 @pytest.fixture
-def session():
+def session(token_only):
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )
@@ -351,12 +351,13 @@ def fault_trip():
 
 def test_cut_trip_from_device_does_not_hide_the_full_one(client, session):
     full = fault_trip()
-    assert send(client, **full | {"telemetry": full["telemetry"][:1]}).status_code == 201
+    assert send(client, **full | {"telemetry": full["telemetry"][:1]}).status_code == 422
+    assert count(session, TelemetrySample) == 0
 
     response = import_json(client)
 
-    assert response.status_code == 409
-    assert count(session, TelemetrySample) == 1
+    assert response.status_code == 201
+    assert count(session, TelemetrySample) == len(full["telemetry"])
 
 
 def test_import_of_trip_sent_by_device_keeps_the_original(client, session):
@@ -703,7 +704,7 @@ def test_get_trip_hides_foreign_trip_like_a_missing_one(client, stored_trips):
     assert missing.json()["detail"] == "Trip 999 does not exist."
 
 
-@pytest.mark.parametrize("trip_id", [0, 1234568, 2**63, -(2**63) - 1])
+@pytest.mark.parametrize("trip_id", [0, 2**53, 2**63, -(2**63) - 1])
 def test_trip_id_out_of_range_gives_422(client, trip_id):
     assert get_one(client, trip_id).status_code == 422
     assert get_telemetry(client, trip_id).status_code == 422
@@ -730,12 +731,14 @@ def get_telemetry(client, trip_id=1, role="admin", user_id=1, **params):
 def ten_samples(client, session):
     session.execute(update(Vehicle).values(owner_id=7))
     session.commit()
-    send(
+    response = send(
         client,
+        end_time="2026-11-01T11:00:09Z",
         telemetry=[
             {"t": t, "rpm": 800 + t, "speed": t, "coolant_temp": 42, "load": 10} for t in range(10)
         ],
     )
+    assert response.status_code == 201
 
 
 @pytest.mark.parametrize(
@@ -804,3 +807,27 @@ def test_health_gives_404(client, ten_samples, trip_id, role, user_id, detail):
 
 def test_health_without_token_gives_401(client):
     assert client.get(f"{URL}/1/health").status_code == 401
+
+
+@pytest.mark.parametrize("value", [True, False, "45", 2.5])
+def test_telemetry_requires_json_integers(client, value):
+    sample = {"t": 0, "rpm": value, "speed": 0, "coolant_temp": 42, "load": 0}
+    assert send(client, telemetry=[sample]).status_code == 422
+
+
+def test_device_checks_duration(client):
+    response = send(client, end_time="2026-11-01T12:00:00Z")
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["code"] == "duration_mismatch"
+
+
+def test_duplicate_with_changed_rpm(client):
+    assert send(client).status_code == 201
+    sample = {"t": 0, "rpm": 12, "speed": 0, "coolant_temp": 42, "load": 0}
+    assert send(client, telemetry=[sample]).status_code == 409
+    assert send(client).status_code == 200
+
+
+def test_readiness_without_all_tables(client):
+    assert client.get("/health").status_code == 200
+    assert client.get("/ready").status_code == 503

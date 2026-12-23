@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
+from jsonschema import Draft202012Validator
 from sqlalchemy import func, select
 
 from app.core.security import hash_device_token
@@ -96,3 +98,27 @@ def test_import_rejects_unsupported_content_type(client, session, device, make_u
     )
     assert response.status_code == 415, response.text
     assert session.scalar(select(Trip.id)) is None
+
+
+def test_openapi_example_and_import_response(client, device, make_user, login):
+    path = Path(__file__).parents[3] / "docs/api/openapi.yaml"
+    contract = yaml.safe_load(path.read_text(encoding="utf-8"))
+    example = contract["components"]["schemas"]["TripIngest"]["examples"][0]
+    headers = login(make_user("mechanic"))
+    response = client.post(TRIPS + "/import", headers=headers, json=example)
+    assert response.status_code == 201, response.text
+
+    responses = contract["paths"]["/trips/import"]["post"]["responses"]
+    schema = responses["201"]["content"]["application/json"]["schema"]
+    # Dołączamy definicje, do których prowadzą odnośniki $ref.
+    validator = Draft202012Validator({**schema, "components": contract["components"]})
+    validator.validate(response.json())
+
+
+def test_openapi_device_examples(client, device):
+    path = Path(__file__).parents[3] / "docs/api/openapi.yaml"
+    contract = yaml.safe_load(path.read_text(encoding="utf-8"))
+    content = contract["paths"]["/trips"]["post"]["requestBody"]["content"]
+    for example in content["application/json"]["examples"].values():
+        response = client.post(TRIPS, headers=TOKEN, json=example["value"])
+        assert response.status_code == 201, response.text

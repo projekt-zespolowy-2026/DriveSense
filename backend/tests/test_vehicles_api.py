@@ -11,7 +11,7 @@ NEW_VEHICLE = {"vin": "WVGZZZ1TZ6W121203", "make": "Volkswagen", "model": "Toura
 
 
 @pytest.fixture
-def session():
+def session(token_only):
     engine = create_engine(
         "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
     )

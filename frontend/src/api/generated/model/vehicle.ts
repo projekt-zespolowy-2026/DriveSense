@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.1.0
+ * OpenAPI spec version: 1.2.0
  */
 import type { VehicleStatus } from './vehicleStatus';
 
@@ -28,11 +28,15 @@ export interface Vehicle {
   vin: string;
   make: string;
   model: string;
+  /**
+     * @minimum 0
+     * @maximum 9999
+     */
   year: number;
   /**
      * Właściciel pojazdu (User); `null`, gdy nieprzypisany.
      * @minimum 1
-     * @maximum 1234567
+     * @maximum 9007199254740991
      * @nullable
      */
   owner_id: number | null;

@@ -42,7 +42,7 @@ Wymagania: uwierzytelnianie użytkowników przez JWT z tokenem dostępowym i od�
 - `admin`: użytkownicy (w tym `users.status`), pojazdy, urządzenia, tokeny urządzeń i przypisania.
 - Rola to za mało: backend sprawdza też własność zasobu. `driver` nie może odczytać trasy innego kierowcy przez zgadnięcie ID.
 - Frontend tylko ukrywa niedostępne widoki; nie jest granicą bezpieczeństwa.
-- Zmiana roli działa od następnego access tokenu, czyli maksymalnie po 15 minutach. Natychmiastowe odebranie uprawnień jest poza MVP.
+- Przy każdym żądaniu z JWT backend sprawdza aktualny status i rolę konta. Niezgodna rola lub nieaktywne konto daje 401. Po zmianie roli klient powinien odświeżyć token i wyczyścić dane starej roli.
 
 ### Tokeny urządzeń
 
@@ -86,7 +86,7 @@ Włączenie publicznej rejestracji (`POST /auth/register` jest zarezerwowany w k
 
 ### Negatywne
 
-- Brak natychmiastowego unieważnienia access/refresh tokenów; zmiana roli, hasła lub `users.status` działa z opóźnieniem do 15 minut (access) lub do 7 dni (refresh).
+- Sprawdzenie uprawnień wymaga odczytu konta z bazy. Wylogowanie usuwa cookie, a sam JWT zachowuje termin ważności.
 - Cookie z refresh tokenem wymaga poprawnego CSRF i założenia same-origin; rozdzielenie originów wymaga CORS z credentials.
 - Argon2id zwiększa koszt CPU i pamięci logowania.
 - Tokeny urządzeń są długowieczne; wyciek wymaga ręcznej rotacji.

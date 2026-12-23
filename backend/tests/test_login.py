@@ -291,12 +291,12 @@ def test_me_rejects_token_of_inactive_or_missing_user(client, session, status, u
     assert response.headers["www-authenticate"] == "Bearer"
 
 
-def test_role_change_waits_for_next_access_token(client, session):
+def test_role_change_invalidates_old_access_token(client, session):
     add_user(session, role="driver")
 
     headers = {"Authorization": f"Bearer {create_access_token(7, 'admin')}"}
 
-    assert client.post("/api/v1/vehicles", headers=headers, json={}).status_code == 422
+    assert client.post("/api/v1/vehicles", headers=headers, json={}).status_code == 401
 
 
 def test_me_requires_token(client):
