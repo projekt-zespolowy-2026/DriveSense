@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.1.0
+ * OpenAPI spec version: 1.2.0
  */
 import type { PageMeta } from './pageMeta';
 import type { Trip } from './trip';

@@ -33,7 +33,6 @@ def parse_trip(body: bytes, content_type: str) -> tuple[TripIngest, TripSource]:
         raise RequestValidationError(
             [{**item, "loc": ("body", *item["loc"])} for item in error.errors()]
         ) from None
-    check_duration(data)
     return data, source
 
 
@@ -82,9 +81,20 @@ def read_csv(body: bytes) -> dict[str, Any]:
                     ]
                 )
 
+    samples = []
+    for row in rows:
+        sample = {}
+        for column in SAMPLE_COLUMNS:
+            value = row[column]
+            try:
+                sample[column] = int(value)
+            except ValueError:
+                sample[column] = value
+        samples.append(sample)
+
     return {
         **{column: first[column] for column in TRIP_COLUMNS},
         "vin": first["vin"] or None,
         "dtc_codes": first["dtc_codes"].split(";") if first["dtc_codes"] else [],
-        "telemetry": [{column: row[column] for column in SAMPLE_COLUMNS} for row in rows],
+        "telemetry": samples,
     }

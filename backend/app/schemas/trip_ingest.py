@@ -26,6 +26,10 @@ class TelemetrySample(BaseModel):
     load: int = Field(ge=0, le=100, description="Engine load percent")
 
 
+class InputSample(TelemetrySample):
+    model_config = {"strict": True}
+
+
 class TripIngest(BaseModel):
     device_id: DeviceId
     vin: Annotated[str, StringConstraints(pattern=VIN_PATTERN)] | None = None
@@ -36,7 +40,7 @@ class TripIngest(BaseModel):
         Field(max_length=64),
     ]
     telemetry: Annotated[
-        list[TelemetrySample],
+        list[InputSample],
         Field(min_length=1, max_length=7200),
     ]
 

@@ -9,11 +9,12 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser, Offset, get_current_user, require_role
 from app.db.session import get_session
 from app.models import User, Vehicle
+from app.schemas.limits import MAX_SAFE_INTEGER
 from app.schemas.vehicle import VehicleCreate, VehicleList, VehicleResponse, VehicleUpdate
 
 router = APIRouter(prefix="/vehicles", tags=["vehicles"])
 
-VehicleId = Annotated[int, Path(ge=1, le=1234567)]
+VehicleId = Annotated[int, Path(ge=1, le=MAX_SAFE_INTEGER)]
 
 
 def check_owner_exists(session: Session, owner_id: int | None) -> None:

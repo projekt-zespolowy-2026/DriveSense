@@ -19,3 +19,13 @@ def client(session, monkeypatch):
     monkeypatch.setitem(app.dependency_overrides, get_session, new_session)
     with TestClient(app, base_url="https://testserver") as client:
         yield client
+
+
+@pytest.fixture
+def token_only(monkeypatch):
+    # Testy pojedynczych routerów używają uproszczonej bazy bez kont logowania.
+    # Pełną kontrolę kont sprawdzają testy użytkowników i integracyjne.
+    from app.api.deps import get_current_user, get_token_user
+    from app.main import app
+
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, get_token_user)

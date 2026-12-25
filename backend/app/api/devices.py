@@ -17,12 +17,13 @@ from app.schemas.device import (
     DeviceUpdate,
     DeviceWithToken,
 )
+from app.schemas.limits import MAX_SAFE_INTEGER
 
 router = APIRouter(
     prefix="/devices", tags=["devices"], dependencies=[Depends(require_role("admin"))]
 )
 
-DevicePk = Annotated[int, Path(ge=1, le=1234567)]
+DevicePk = Annotated[int, Path(ge=1, le=MAX_SAFE_INTEGER)]
 
 
 def check_vehicle_exists(session: Session, vehicle_id: int | None) -> None:

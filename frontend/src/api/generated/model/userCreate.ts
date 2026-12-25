@@ -15,12 +15,12 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.1.0
+ * OpenAPI spec version: 1.2.0
  */
 import type { UserRole } from './userRole';
 
 export interface UserCreate {
-  /** Zapisywany małymi literami; musi być unikalny. */
+  /** Adres ASCII zgodny z formularzem logowania. Zapisywany małymi literami, unikalny. */
   email: string;
   /**
      * Co najmniej 12 znaków, bez reguł złożoności.

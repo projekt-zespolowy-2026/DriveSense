@@ -16,11 +16,12 @@ from app.api.deps import (
 from app.core.security import hash_password
 from app.db.session import get_session
 from app.models import User
+from app.schemas.limits import MAX_SAFE_INTEGER
 from app.schemas.user import UserCreate, UserList, UserResponse, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["users"], dependencies=[Depends(get_current_user)])
 
-UserId = Annotated[int, Path(ge=1, le=1234567)]
+UserId = Annotated[int, Path(ge=1, le=MAX_SAFE_INTEGER)]
 
 
 @router.get("/me", response_model=UserResponse)
@@ -87,7 +88,20 @@ def update_user(
     current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
     session: Annotated[Session, Depends(get_session)],
 ) -> User:
+    admins = session.scalars(
+        select(User.id)
+        .where(User.role == "admin", User.status == "active")
+        .order_by(User.id)
+        .with_for_update()
+    ).all()
+    if current_user.id not in admins:
+        raise unauthorized_error()
+
     user = find_user(session, user_id)
+    removes_admin = data.status == "disabled" or data.role in ("driver", "mechanic")
+    if user.id in admins and len(admins) == 1 and removes_admin:
+        raise HTTPException(409, "At least one active admin is required.")
+
     for field, value in data.model_dump(exclude_unset=True).items():
         if user.id == current_user.id and value != getattr(user, field):
             raise RequestValidationError(

@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.1.0
+ * OpenAPI spec version: 1.2.0
  */
 import {
   useMutation,
@@ -533,8 +533,9 @@ export const getUpdateUserUrl = (userId: number,) => {
 
 /**
  * Pominięte pola zostają bez zmian. Użytkowników się nie usuwa, tylko ustawia
- * `status: disabled`. Nowa rola zadziała od następnego access tokenu (do 15 minut).
- * Próba zmiany własnej roli lub statusu daje 422, żeby admin nie odciął się od panelu.
+ * `status: disabled`. Po wyłączeniu konta lub zmianie roli stary token zwraca 401.
+ * Zmiana własnej roli lub statusu daje 422. Odebranie uprawnień ostatniemu
+ * aktywnemu administratorowi daje 409.
  *
  * **Rola:** admin.
  * @summary Zmiana roli lub statusu użytkownika
@@ -557,7 +558,7 @@ export const updateUser = async (userId: number,
 
 export const getUpdateUserMutationKey = () => ['updateUser'] as const;
 
-export const getUpdateUserMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>,
+export const getUpdateUserMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext> => {
 
@@ -586,18 +587,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>
     export type UpdateUserMutationBody = UserUpdate
-    export type UpdateUserMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>
+    export type UpdateUserMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ValidationErrorResponse>
     export type UpdateUserMutationVariables = {userId: number;data: UserUpdate}
 
     /**
  * Pominięte pola zostają bez zmian. Użytkowników się nie usuwa, tylko ustawia
- * `status: disabled`. Nowa rola zadziała od następnego access tokenu (do 15 minut).
- * Próba zmiany własnej roli lub statusu daje 422, żeby admin nie odciął się od panelu.
+ * `status: disabled`. Po wyłączeniu konta lub zmianie roli stary token zwraca 401.
+ * Zmiana własnej roli lub statusu daje 422. Odebranie uprawnień ostatniemu
+ * aktywnemu administratorowi daje 409.
  *
  * **Rola:** admin.
  * @summary Zmiana roli lub statusu użytkownika
  */
-export const useUpdateUser = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ValidationErrorResponse>,
+export const useUpdateUser = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ValidationErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateUser>>,

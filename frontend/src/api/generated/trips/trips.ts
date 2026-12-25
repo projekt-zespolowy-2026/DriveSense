@@ -15,7 +15,7 @@
  * `POST /trips`; wszystkie pozostałe operacje wymagają `BearerAuth`, poza
  * logowaniem, odświeżaniem tokenu i wylogowaniem, które są publiczne (`security: []`).
  *
- * OpenAPI spec version: 1.1.0
+ * OpenAPI spec version: 1.2.0
  */
 import {
   useMutation,
@@ -114,8 +114,9 @@ export const getIngestTripUrl = () => {
  * wysłanie tej samej trasy nie tworzy duplikatu. Zwraca 200 z `duplicate: true` i trasą,
  * która już jest zapisana, także gdy urządzenie przepięto potem do innego pojazdu.
  * Nowa trasa daje 201 z `duplicate: false`.
+ * Czas ostatniej próbki może różnić się od czasu trwania trasy o najwyżej 5 sekund (422).
  *
- * **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inną liczbę próbek albo inne
+ * **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inny VIN, inne próbki lub inne
  * kody DTC, odpowiedź to 409 i nic się nie zmienia. Urządzenie nie powinno wtedy
  * ponawiać wysyłki, bo wynik będzie ten sam.
  *
@@ -182,8 +183,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * wysłanie tej samej trasy nie tworzy duplikatu. Zwraca 200 z `duplicate: true` i trasą,
  * która już jest zapisana, także gdy urządzenie przepięto potem do innego pojazdu.
  * Nowa trasa daje 201 z `duplicate: false`.
+ * Czas ostatniej próbki może różnić się od czasu trwania trasy o najwyżej 5 sekund (422).
  *
- * **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inną liczbę próbek albo inne
+ * **Konflikt:** jeśli zapisana trasa ma inny `end_time`, inny VIN, inne próbki lub inne
  * kody DTC, odpowiedź to 409 i nic się nie zmienia. Urządzenie nie powinno wtedy
  * ponawiać wysyłki, bo wynik będzie ten sam.
  *
@@ -351,7 +353,7 @@ export const getImportTripUrl = () => {
  * na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
  * Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
  * `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
- * Ta sama para, ale inny `end_time`, liczba próbek albo kody DTC, daje 409.
+ * Ta sama para, ale inny `end_time`, VIN, wartości lub liczba próbek albo kody DTC, daje 409.
  * Ostatnia próbka może być najwyżej 5 sekund przed `end_time` lub po nim, inaczej plik
  * jest odrzucany (422), bo jest ucięty albo ma zły czas trasy.
  *
@@ -413,7 +415,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * na próbkę, metadane trasy powtórzone w każdym wierszu, kody DTC rozdzielone `;`).
  * Trasa dostaje źródło `import_json` lub `import_csv`. Idempotencja działa jak w
  * `POST /trips`: ta sama para `(device_id, start_time)` daje 200 z `duplicate: true`.
- * Ta sama para, ale inny `end_time`, liczba próbek albo kody DTC, daje 409.
+ * Ta sama para, ale inny `end_time`, VIN, wartości lub liczba próbek albo kody DTC, daje 409.
  * Ostatnia próbka może być najwyżej 5 sekund przed `end_time` lub po nim, inaczej plik
  * jest odrzucany (422), bo jest ucięty albo ma zły czas trasy.
  *

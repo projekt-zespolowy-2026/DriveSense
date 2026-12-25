@@ -3,13 +3,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.schemas.limits import MAX_SAFE_INTEGER
 from app.schemas.vehicle import NO_NUL
 
 DeviceStatus = Literal["active", "revoked"]
 DeviceId = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=NO_NUL)
 ]
-VehicleId = Annotated[int, Field(ge=1, le=1234567)]
+VehicleId = Annotated[int, Field(ge=1, le=MAX_SAFE_INTEGER)]
 
 
 class DeviceCreate(BaseModel):

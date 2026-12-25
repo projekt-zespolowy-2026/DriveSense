@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import create_engine, make_url, text
+from sqlalchemy import create_engine, make_url, select, text
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -92,7 +92,7 @@ def test_migrations_can_be_undone(engine):
     assert describe(engine) == [set(), set(), set()]
 
 
-def test_trip_is_saved_once_and_read_back_in_utc(client, device_token):
+def test_trip_is_saved_once_and_read_back_in_utc(client, device_token, session):
     trip = json.loads(TRIP_FILE.read_text(encoding="utf-8"))
     trip |= {"start_time": "2026-12-01T10:00:00Z", "end_time": "2026-12-01T10:05:00Z"}
     headers = {"X-Device-Token": device_token}
@@ -103,12 +103,12 @@ def test_trip_is_saved_once_and_read_back_in_utc(client, device_token):
         "/api/v1/trips", headers=headers, json=trip | {"telemetry": trip["telemetry"][:1]}
     )
 
-    assert [first.status_code, retry.status_code, cut.status_code] == [201, 200, 409]
+    assert [first.status_code, retry.status_code, cut.status_code] == [201, 200, 422]
     saved = first.json()["trip"]
     assert (saved["start_time"], saved["end_time"]) == (trip["start_time"], trip["end_time"])
     assert saved["created_at"].endswith("Z")
 
-    user = {"Authorization": f"Bearer {create_access_token(1, 'mechanic')}"}
+    user = {"Authorization": f"Bearer {role_token(session, 'mechanic')}"}
     body = client.get(f"/api/v1/trips/{saved['id']}/telemetry", headers=user).json()
     assert body["items"] == trip["telemetry"]
 
@@ -116,14 +116,23 @@ def test_trip_is_saved_once_and_read_back_in_utc(client, device_token):
 @pytest.mark.parametrize(
     "path", ["dtc/P0115%00", "dtc?offset=9223372036854775808", "trips/-9223372036854775809"]
 )
-def test_values_rejected_by_postgres_give_422(client, path):
-    user = {"Authorization": f"Bearer {create_access_token(1, 'mechanic')}"}
+def test_values_rejected_by_postgres_give_422(client, path, session, device_token):
+    user = {"Authorization": f"Bearer {role_token(session, 'mechanic')}"}
 
     assert client.get(f"/api/v1/{path}", headers=user).status_code == 422
 
 
-def test_duplicate_vin_gives_409(client, device_token):
-    admin = {"Authorization": f"Bearer {create_access_token(1, 'admin')}"}
+def test_duplicate_vin_gives_409(client, device_token, session):
+    admin = {"Authorization": f"Bearer {role_token(session, 'admin')}"}
     vehicle = {"vin": "WVGZZZ1TZ6W121203", "make": "VW", "model": "Touran", "year": 2006}
 
     assert client.post("/api/v1/vehicles", headers=admin, json=vehicle).status_code == 409
+
+
+def role_token(session, role):
+    user = session.scalar(select(User).where(User.role == role))
+    return create_access_token(user.id, role)
+
+
+def test_ready_after_migration(client):
+    assert client.get("/ready").status_code == 200
