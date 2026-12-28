@@ -118,4 +118,20 @@ export const handlers = [
     () => new HttpResponse(null, { status: 204 }),
   ),
   http.get(`${TEST_API_BASE_URL}/users/me`, () => HttpResponse.json(testUser)),
+  http.get(`${TEST_API_BASE_URL}/vehicles`, () =>
+    HttpResponse.json({
+      items: [],
+      total: 0,
+      limit: 200,
+      offset: 0,
+    }),
+  ),
+  http.get(`${TEST_API_BASE_URL}/trips`, () =>
+    HttpResponse.json({
+      items: [],
+      total: 0,
+      limit: 20,
+      offset: 0,
+    }),
+  ),
 ]

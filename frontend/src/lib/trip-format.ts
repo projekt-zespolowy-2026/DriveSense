@@ -2,6 +2,7 @@ import type { TripSource } from "@/api/generated/model"
 
 export const TELEMETRY_MAX_POINTS = 300
 export const TRIPS_PAGE_SIZE = 20
+export const DRIVER_RECENT_TRIPS_LIMIT = 5
 
 export type TripRole = "driver" | "mechanic"
 
@@ -70,4 +71,8 @@ export function getTripDetailsPath(role: TripRole, tripId: number): string {
 
 export function getDtcDetailsPath(role: TripRole, code: string): string {
   return `/${role}/dtc/${encodeURIComponent(code)}`
+}
+
+export function getVehicleTripsPath(role: TripRole, vehicleId: number): string {
+  return `${getRoleTripsPath(role)}?vehicle_id=${vehicleId}`
 }
