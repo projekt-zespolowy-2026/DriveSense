@@ -1,4 +1,5 @@
 import type { UserRole } from "@/api/generated/model"
+import { getRoleTripsPath } from "@/lib/trip-format"
 
 import { ROLE_HOME_PATHS } from "./role-home"
 
@@ -21,12 +22,20 @@ export const ROLE_NAVIGATION = {
       label: "Panel kierowcy",
       end: true,
     },
+    {
+      to: getRoleTripsPath("driver"),
+      label: "Trasy",
+    },
   ],
   mechanic: [
     {
       to: ROLE_HOME_PATHS.mechanic,
       label: "Panel mechanika",
       end: true,
+    },
+    {
+      to: getRoleTripsPath("mechanic"),
+      label: "Trasy",
     },
   ],
   admin: [

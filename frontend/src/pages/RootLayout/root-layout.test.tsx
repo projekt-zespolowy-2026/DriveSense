@@ -46,11 +46,13 @@ function mockAuthenticatedAs(user: User) {
   )
 }
 
-function renderShellWithAuth(
-  logout: AuthContextValue["logout"],
-  user: User = testUser,
-) {
-  const value: AuthContextValue = {
+function createAuthContextValue(
+  user: User,
+  logout: AuthContextValue["logout"] = vi.fn(
+    async (): Promise<LogoutResult> => ({ ok: true }),
+  ),
+): AuthContextValue {
+  return {
     status: "authenticated",
     user,
     retry: vi.fn(async () => {}),
@@ -60,6 +62,13 @@ function renderShellWithAuth(
     })),
     logout,
   }
+}
+
+function renderShellWithAuth(
+  logout: AuthContextValue["logout"],
+  user: User = testUser,
+) {
+  const value = createAuthContextValue(user, logout)
 
   return renderWithProviders(
     <AuthContext.Provider value={value}>
@@ -81,6 +90,7 @@ const roleCases: ReadonlyArray<{
   heading: string
   label: string
   navLabel: string
+  navItems: ReadonlyArray<{ label: string; href: string }>
   user: User
 }> = [
   {
@@ -89,6 +99,10 @@ const roleCases: ReadonlyArray<{
     heading: "Kierowca",
     label: "Kierowca",
     navLabel: "Panel kierowcy",
+    navItems: [
+      { label: "Panel kierowcy", href: "/driver" },
+      { label: "Trasy", href: "/driver/trips" },
+    ],
     user: testUser,
   },
   {
@@ -97,6 +111,10 @@ const roleCases: ReadonlyArray<{
     heading: "Mechanik",
     label: "Mechanik",
     navLabel: "Panel mechanika",
+    navItems: [
+      { label: "Panel mechanika", href: "/mechanic" },
+      { label: "Trasy", href: "/mechanic/trips" },
+    ],
     user: testMechanicUser,
   },
   {
@@ -105,6 +123,7 @@ const roleCases: ReadonlyArray<{
     heading: "Administrator",
     label: "Administrator",
     navLabel: "Panel administratora",
+    navItems: [{ label: "Panel administratora", href: "/admin" }],
     user: testAdminUser,
   },
 ]
@@ -128,7 +147,7 @@ describe("authenticated role shell", () => {
 
   it.each(roleCases)(
     "renders only the $role navigation and points the brand link to the role home",
-    async ({ path, heading, label, navLabel, user }) => {
+    async ({ role, path, heading, label, navItems, user }) => {
       mockAuthenticatedAs(user)
       renderWithRouter(routes, {
         initialEntries: [path],
@@ -148,10 +167,21 @@ describe("authenticated role shell", () => {
         name: "Nawigacja główna",
       })
       const navLinks = within(nav).getAllByRole("link")
-      expect(navLinks).toHaveLength(1)
-      expect(navLinks[0]).toHaveTextContent(navLabel)
-      expect(navLinks[0]).toHaveAttribute("href", path)
-      expect(navLinks[0]).toHaveAttribute("aria-current", "page")
+      expect(navLinks).toHaveLength(navItems.length)
+      navItems.forEach((item, index) => {
+        expect(navLinks[index]).toHaveTextContent(item.label)
+        expect(navLinks[index]).toHaveAttribute("href", item.href)
+        if (index === 0) {
+          expect(navLinks[index]).toHaveAttribute("aria-current", "page")
+        } else {
+          expect(navLinks[index]).not.toHaveAttribute("aria-current")
+        }
+      })
+      if (role === "admin") {
+        expect(
+          screen.queryByRole("link", { name: "Trasy" }),
+        ).not.toBeInTheDocument()
+      }
 
       for (const other of roleCases.filter((item) => item.path !== path)) {
         expect(
@@ -277,7 +307,10 @@ describe("authenticated role shell", () => {
     const navLink = within(nav).getByRole("link", { name: "Panel kierowcy" })
     expect(navLink).toHaveAttribute("href", "/driver")
     expect(navLink).toHaveAttribute("aria-current", "page")
-    expect(within(nav).getAllByRole("link")).toHaveLength(1)
+    const tripsLink = within(nav).getByRole("link", { name: "Trasy" })
+    expect(tripsLink).toHaveAttribute("href", "/driver/trips")
+    expect(tripsLink).not.toHaveAttribute("aria-current")
+    expect(within(nav).getAllByRole("link")).toHaveLength(2)
     expect(within(dialog).getByText(testUser.email)).toBeInTheDocument()
     expect(within(dialog).getByText("Kierowca")).toBeInTheDocument()
     expect(
@@ -302,6 +335,43 @@ describe("authenticated role shell", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
   })
+
+  it.each([
+    ["driver", "/driver/trips/42", "Panel kierowcy", testUser],
+    ["mechanic", "/mechanic/trips/42", "Panel mechanika", testMechanicUser],
+  ] as const)(
+    "keeps the Trasy navigation item active on nested %s trip routes",
+    (role, initialEntry, homeLabel, user) => {
+      renderWithProviders(
+        <AuthContext.Provider value={createAuthContextValue(user)}>
+          <MemoryRouter initialEntries={[initialEntry]}>
+            <Routes>
+              <Route path={`/${role}`} element={<RootLayout />}>
+                <Route
+                  path="trips/:tripId"
+                  element={<h1>Szczegóły trasy</h1>}
+                />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>,
+      )
+
+      expect(
+        screen.getByRole("heading", { name: "Szczegóły trasy" }),
+      ).toBeInTheDocument()
+      const nav = screen.getByRole("navigation", {
+        name: "Nawigacja główna",
+      })
+      expect(within(nav).getByRole("link", { name: "Trasy" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      )
+      expect(
+        within(nav).getByRole("link", { name: homeLabel }),
+      ).not.toHaveAttribute("aria-current")
+    },
+  )
 })
 
 describe("logout", () => {
