@@ -10,6 +10,7 @@ import { LoginPage } from "./pages/LoginPage"
 import { MechanicHomePage } from "./pages/MechanicHomePage"
 import { NotFoundPage } from "./pages/NotFoundPage"
 import { RootLayout } from "./pages/RootLayout"
+import { TripDetailsPage } from "./pages/TripDetailsPage"
 import { TripsPage } from "./pages/TripsPage"
 
 export const routes: RouteObject[] = [
@@ -35,6 +36,10 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, Component: DriverHomePage },
           { path: "trips", element: <TripsPage role="driver" /> },
+          {
+            path: "trips/:tripId",
+            element: <TripDetailsPage role="driver" />,
+          },
         ],
       },
       {
@@ -47,6 +52,10 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, Component: MechanicHomePage },
           { path: "trips", element: <TripsPage role="mechanic" /> },
+          {
+            path: "trips/:tripId",
+            element: <TripDetailsPage role="mechanic" />,
+          },
         ],
       },
       {

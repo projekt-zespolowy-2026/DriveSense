@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw"
 import { describe, expect, it } from "vitest"
 
 import { getUser } from "./api/generated"
-import type { User } from "./api/generated/model"
+import type { Trip, User } from "./api/generated/model"
 import { createAuthSessionStore } from "./auth/session-store"
 import { routes } from "./route"
 import {
@@ -66,7 +66,9 @@ describe("protected routes and role routing", () => {
   it.each([
     ["/driver", "/driver", "Kierowca"],
     ["/driver?tab=trips&page=2", "/driver?tab=trips&page=2", "Kierowca"],
+    ["/driver/trips/11", "/driver/trips/11", "Kierowca"],
     ["/mechanic?tab=service", "/mechanic?tab=service", "Mechanik"],
+    ["/mechanic/trips/11", "/mechanic/trips/11", "Mechanik"],
     ["/admin?section=users#list", "/admin?section=users#list", "Administrator"],
   ])(
     "redirects anonymous users from %s to /login with returnTo",
@@ -158,14 +160,98 @@ describe("protected routes and role routing", () => {
     },
   )
 
+  it.each([
+    ["driver", "/driver/trips/11", "Panel kierowcy", testUser],
+    ["mechanic", "/mechanic/trips/11", "Panel mechanika", testMechanicUser],
+  ] as const)(
+    "allows authenticated %s users on their trip details route %s with active navigation",
+    async (role, path, homeLabel, user) => {
+      mockAuthenticatedAs(user)
+      const trip: Trip = {
+        id: 11,
+        device_id: "device-11",
+        vehicle_id: 7,
+        vin: "WAUZZZ8V0JA123456",
+        start_time: "2026-12-01T10:00:00Z",
+        end_time: "2026-12-01T10:25:00Z",
+        source: "device",
+        dtc_codes: ["P0420"],
+        created_at: "2026-12-01T10:25:00Z",
+      }
+      server.use(
+        http.get(apiUrl("/trips/11"), () => HttpResponse.json(trip)),
+        http.get(apiUrl("/trips/11/telemetry"), () =>
+          HttpResponse.json({ trip_id: 11, total: 0, items: [] }),
+        ),
+        http.get(apiUrl("/trips/11/health"), () => problemResponse(404)),
+      )
+      const { router } = renderWithRouter(routes, {
+        initialEntries: [path],
+        withAuth: true,
+      })
+
+      expect(
+        await screen.findByRole("heading", { name: "Szczegóły trasy" }),
+      ).toBeInTheDocument()
+      expect(
+        await screen.findByText("WAUZZZ8V0JA123456"),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(path)
+      expect(screen.getByRole("link", { name: "P0420" })).toHaveAttribute(
+        "href",
+        `/${role}/dtc/P0420`,
+      )
+      expect(
+        screen.getByRole("link", { name: "Wróć do listy tras" }),
+      ).toHaveAttribute("href", `/${role}/trips`)
+
+      const nav = screen.getByRole("navigation", {
+        name: "Nawigacja główna",
+      })
+      expect(within(nav).getByRole("link", { name: "Trasy" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      )
+      expect(
+        within(nav).getByRole("link", { name: homeLabel }),
+      ).not.toHaveAttribute("aria-current")
+    },
+  )
+
+  it("renders the trip not-found view for a foreign trip route", async () => {
+    mockAuthenticatedAs(testUser)
+    server.use(
+      http.get(apiUrl("/trips/99"), () => problemResponse(404)),
+      http.get(apiUrl("/trips/99/telemetry"), () =>
+        HttpResponse.json({ trip_id: 99, total: 0, items: [] }),
+      ),
+      http.get(apiUrl("/trips/99/health"), () => problemResponse(404)),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/driver/trips/99"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Nie znaleziono trasy" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Wróć do listy tras" }),
+    ).toHaveAttribute("href", "/driver/trips")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/driver/trips/99")
+  })
+
   const wrongRoleCases: ReadonlyArray<
     readonly [string, User, string, string, string, string]
   > = [
     ["driver -> mechanic", testUser, "/mechanic?tab=service", "/driver", "Kierowca", "Mechanik"],
     ["driver -> mechanic trips", testUser, "/mechanic/trips", "/driver", "Kierowca", "Trasy"],
+    ["driver -> mechanic trip details", testUser, "/mechanic/trips/11", "/driver", "Kierowca", "Szczegóły trasy"],
     ["driver -> admin", testUser, "/admin?section=users", "/driver", "Kierowca", "Administrator"],
     ["mechanic -> driver", testMechanicUser, "/driver?tab=trips", "/mechanic", "Mechanik", "Kierowca"],
     ["mechanic -> driver trips", testMechanicUser, "/driver/trips", "/mechanic", "Mechanik", "Trasy"],
+    ["mechanic -> driver trip details", testMechanicUser, "/driver/trips/11", "/mechanic", "Mechanik", "Szczegóły trasy"],
     ["mechanic -> admin", testMechanicUser, "/admin?section=users", "/mechanic", "Mechanik", "Administrator"],
     ["admin -> driver", testAdminUser, "/driver?tab=trips", "/admin", "Administrator", "Kierowca"],
     ["admin -> driver trips", testAdminUser, "/driver/trips", "/admin", "Administrator", "Trasy"],
