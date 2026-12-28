@@ -355,6 +355,7 @@ describe("DriverHomePage", () => {
     expect(screen.getByText("Wczytywanie pojazdów…")).toBeInTheDocument()
     expect(screen.getByText("Wczytywanie ostatnich tras…")).toBeInTheDocument()
     expect(screen.getByText("Wczytywanie Health Score…")).toBeInTheDocument()
+    expect(screen.getByText("Wczytywanie ostrzeżeń DTC…")).toBeInTheDocument()
     expect(
       screen.queryByRole("heading", { name: "Analiza niedostępna" }),
     ).not.toBeInTheDocument()
@@ -541,5 +542,143 @@ describe("DriverHomePage", () => {
     expect(
       await screen.findByText(dtcEntries.P0115.driver_advice),
     ).toBeVisible()
+  })
+
+  it("keeps trip sections usable and falls back to VIN when vehicles fail", async () => {
+    const user = userEvent.setup()
+    let vehicleCalls = 0
+    let resolveRetry!: (response: Response) => void
+    const pendingRetry = new Promise<Response>((resolve) => {
+      resolveRetry = resolve
+    })
+    server.use(
+      http.get(apiUrl("/vehicles"), () => {
+        vehicleCalls += 1
+        return vehicleCalls === 1 ? problemResponse(500) : pendingRetry
+      }),
+    )
+    mockTrips([makeTrip(11)])
+    mockHealthReports({ 11: null })
+
+    renderWithRouter(testRoutes, { initialEntries: ["/driver"] })
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("Nie udało się wczytać pojazdów")
+    expect(await screen.findByText(/WAUZZZ8V0JA123456/)).toBeInTheDocument()
+    expect(
+      await screen.findByRole("heading", { name: "Analiza niedostępna" }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: "Spróbuj ponownie" }),
+    )
+
+    expect(vehicleCalls).toBe(2)
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Wczytywanie pojazdów…",
+    )
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    await act(async () => {
+      resolveRetry(
+        HttpResponse.json({
+          items: [makeVehicle(7)],
+          total: 1,
+          limit: VEHICLES_LIMIT,
+          offset: 0,
+        } satisfies VehicleList),
+      )
+    })
+
+    expect(await screen.findByText("Skoda Octavia")).toBeVisible()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("replaces trip-driven sections with one shared error and retries trips", async () => {
+    const user = userEvent.setup()
+    let tripCalls = 0
+    mockVehicles([makeVehicle(7)])
+    server.use(
+      http.get(apiUrl("/trips"), () => {
+        tripCalls += 1
+        if (tripCalls === 1) {
+          return problemResponse(500)
+        }
+        return HttpResponse.json({
+          items: [makeTrip(11)],
+          total: 1,
+          limit: DRIVER_RECENT_TRIPS_LIMIT,
+          offset: 0,
+        } satisfies TripList)
+      }),
+    )
+    mockHealthReports({ 11: null })
+
+    renderWithRouter(testRoutes, { initialEntries: ["/driver"] })
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("Nie udało się wczytać tras")
+    expect(
+      screen.getByRole("heading", { name: "Pojazdy" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Ostatnie trasy" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Ostrzeżenia DTC" }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText("Brak tras")).not.toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Spróbuj ponownie" })).toHaveLength(
+      1,
+    )
+
+    await user.click(
+      screen.getByRole("button", { name: "Spróbuj ponownie" }),
+    )
+
+    expect(
+      await screen.findByRole("heading", { name: "Ostatnie trasy" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { name: "Ostrzeżenia DTC" }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole("heading", { name: "Analiza niedostępna" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(tripCalls).toBe(2)
+  })
+
+  it("uses responsive layout classes for cards and the trips/health row", async () => {
+    mockVehicles([makeVehicle(7)])
+    mockTrips([makeTrip(11)])
+    mockHealthReports({ 11: null })
+
+    renderWithRouter(testRoutes, { initialEntries: ["/driver"] })
+
+    expect(await screen.findByText("Skoda Octavia")).toBeInTheDocument()
+    const vehiclesHeading = await screen.findByRole("heading", {
+      name: "Pojazdy",
+    })
+    const vehiclesSection = vehiclesHeading.closest("section")
+    expect(vehiclesSection?.querySelector("ul")).toHaveClass(
+      "grid",
+      "sm:grid-cols-2",
+      "lg:grid-cols-3",
+    )
+
+    const recentTripsHeading = screen.getByRole("heading", {
+      name: "Ostatnie trasy",
+    })
+    const recentTripsSection = recentTripsHeading.closest("section")
+    const tripsRow = recentTripsSection?.parentElement
+    expect(tripsRow).toHaveClass(
+      "grid",
+      "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]",
+    )
+    expect(recentTripsSection?.querySelector("li")).toHaveClass(
+      "flex-col",
+      "sm:flex-row",
+    )
   })
 })
