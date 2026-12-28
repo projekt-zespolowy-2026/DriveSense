@@ -138,6 +138,22 @@ describe("TripImportPage UI", () => {
     expect(screen.getByText(/7 B/)).toHaveTextContent("JSON")
   })
 
+  it("keeps the submit button disabled until a valid file is selected", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const submit = screen.getByRole("button", { name: "Importuj trasę" })
+    expect(submit).toBeDisabled()
+
+    await user.upload(
+      screen.getByLabelText("Plik z trasą (JSON lub CSV)"),
+      makeFile("trip.json", "{}"),
+    )
+    expect(submit).toBeEnabled()
+
+    await user.click(screen.getByRole("button", { name: "Usuń plik" }))
+    expect(submit).toBeDisabled()
+  })
+
   it("replaces the error when a valid file is selected after an invalid one", async () => {
     const user = userEvent.setup({ applyAccept: false })
     renderPage()
