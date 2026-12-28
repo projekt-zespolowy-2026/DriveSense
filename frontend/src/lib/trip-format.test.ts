@@ -5,9 +5,11 @@ import {
   formatDateTime,
   formatDuration,
   getDtcDetailsPath,
+  getMechanicImportPath,
   getRoleTripsPath,
   getTripDetailsPath,
   getVehicleTripsPath,
+  MECHANIC_RECENT_TRIPS_LIMIT,
   TELEMETRY_MAX_POINTS,
   TRIP_SOURCE_LABELS,
   TRIPS_PAGE_SIZE,
@@ -18,6 +20,7 @@ describe("trip constants", () => {
     expect(TELEMETRY_MAX_POINTS).toBe(300)
     expect(TRIPS_PAGE_SIZE).toBe(20)
     expect(DRIVER_RECENT_TRIPS_LIMIT).toBe(5)
+    expect(MECHANIC_RECENT_TRIPS_LIMIT).toBe(5)
   })
 })
 
@@ -62,6 +65,10 @@ describe("path builders", () => {
     expect(getDtcDetailsPath("mechanic", "ĄĆĘ?&=")).toBe(
       "/mechanic/dtc/%C4%84%C4%86%C4%98%3F%26%3D",
     )
+  })
+
+  it("builds the mechanic importer path", () => {
+    expect(getMechanicImportPath()).toBe("/mechanic/import")
   })
 })
 

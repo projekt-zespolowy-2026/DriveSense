@@ -2,10 +2,12 @@ import { Link } from "react-router"
 
 import { useListTrips, useListVehicles } from "@/api/generated"
 import type { Trip, Vehicle } from "@/api/generated/model"
+import { DtcWarningsSection } from "@/components/DtcWarningsSection"
 import { HealthScoreCard } from "@/components/HealthScoreCard"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { RetryableAlert } from "@/components/RetryableAlert"
+import { VehicleCard } from "@/components/VehicleCard"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -20,49 +22,9 @@ import {
   formatDuration,
   getRoleTripsPath,
   getTripDetailsPath,
-  getVehicleTripsPath,
 } from "@/lib/trip-format"
-import {
-  formatTripVehicleLabel,
-  formatVehicleLabel,
-  VEHICLE_STATUS_LABELS,
-  VEHICLES_LIMIT,
-} from "@/lib/vehicle-format"
+import { formatTripVehicleLabel, VEHICLES_LIMIT } from "@/lib/vehicle-format"
 import { cn } from "@/lib/utils"
-
-import { DtcWarningsSection } from "./dtc-warnings-section"
-
-interface RetryableAlertProps {
-  title: string
-  description: string
-  isFetching: boolean
-  onRetry: () => void
-}
-
-function RetryableAlert({
-  title,
-  description,
-  isFetching,
-  onRetry,
-}: RetryableAlertProps) {
-  return (
-    <div className="flex flex-col gap-4">
-      <Alert variant="destructive">
-        <AlertTitle>{title}</AlertTitle>
-        <AlertDescription>{description}</AlertDescription>
-      </Alert>
-      <Button
-        type="button"
-        className="w-fit"
-        disabled={isFetching}
-        aria-busy={isFetching || undefined}
-        onClick={onRetry}
-      >
-        Spróbuj ponownie
-      </Button>
-    </div>
-  )
-}
 
 function VehiclesSkeleton() {
   return (
@@ -83,48 +45,6 @@ function VehiclesSkeleton() {
         </Card>
       ))}
     </div>
-  )
-}
-
-function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
-  const name =
-    [vehicle.make, vehicle.model]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ") || `Pojazd #${vehicle.id}`
-  const statusLabel = VEHICLE_STATUS_LABELS[vehicle.status] ?? vehicle.status
-
-  return (
-    <Card className="h-full">
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <CardTitle className="break-words">{name}</CardTitle>
-          <Badge
-            variant={vehicle.status === "active" ? "secondary" : "outline"}
-          >
-            {statusLabel}
-          </Badge>
-        </div>
-        <CardDescription>Rok {vehicle.year}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-4">
-        <p className="font-mono text-xs break-all text-muted-foreground">
-          {vehicle.vin || "—"}
-        </p>
-        <div className="mt-auto">
-          <Link
-            to={getVehicleTripsPath("driver", vehicle.id)}
-            aria-label={`Trasy pojazdu: ${formatVehicleLabel(vehicle)}`}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "w-fit",
-            )}
-          >
-            Trasy pojazdu
-          </Link>
-        </div>
-      </CardContent>
-    </Card>
   )
 }
 
@@ -176,7 +96,7 @@ function VehiclesSection({
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {vehicles.map((vehicle) => (
             <li key={vehicle.id} className="min-w-0">
-              <VehicleCard vehicle={vehicle} />
+              <VehicleCard vehicle={vehicle} role="driver" />
             </li>
           ))}
         </ul>
@@ -438,6 +358,7 @@ export function DriverHomePage() {
             />
           </div>
           <DtcWarningsSection
+            role="driver"
             trips={trips}
             vehicles={vehicles}
             isPending={tripsQuery.isPending}

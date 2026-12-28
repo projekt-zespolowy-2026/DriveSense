@@ -55,7 +55,33 @@ describe("DtcDetailsPage", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
-  it("renders mechanic advice only when the response includes it", async () => {
+  it("never renders mechanic advice for a driver even if the response includes it", async () => {
+    server.use(
+      http.get(apiUrl("/dtc/P0115"), () =>
+        HttpResponse.json({
+          ...moderateEntry,
+          mechanic_advice: "Sprawdź czujnik ECT oraz wiązkę.",
+        } satisfies DtcCode),
+      ),
+    )
+
+    renderWithRouter(testRoutes, {
+      initialEntries: ["/driver/dtc/P0115"],
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Wskazówka dla kierowcy" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(moderateEntry.driver_advice)).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Wskazówka dla mechanika" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText("Sprawdź czujnik ECT oraz wiązkę."),
+    ).not.toBeInTheDocument()
+  })
+
+  it("renders mechanic advice instead of driver advice when the response includes it", async () => {
     server.use(
       http.get(apiUrl("/dtc/P0115"), () =>
         HttpResponse.json({
@@ -76,8 +102,32 @@ describe("DtcDetailsPage", () => {
       screen.getByText("Sprawdź czujnik ECT oraz wiązkę."),
     ).toBeInTheDocument()
     expect(
+      screen.queryByRole("heading", { name: "Wskazówka dla kierowcy" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(moderateEntry.driver_advice),
+    ).not.toBeInTheDocument()
+    expect(
       screen.getByRole("link", { name: "Wróć do panelu mechanika" }),
     ).toHaveAttribute("href", "/mechanic")
+  })
+
+  it("falls back to driver advice for a mechanic when mechanic advice is absent", async () => {
+    server.use(
+      http.get(apiUrl("/dtc/P0115"), () => HttpResponse.json(moderateEntry)),
+    )
+
+    renderWithRouter(testRoutes, {
+      initialEntries: ["/mechanic/dtc/P0115"],
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Wskazówka dla kierowcy" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(moderateEntry.driver_advice)).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Wskazówka dla mechanika" }),
+    ).not.toBeInTheDocument()
   })
 
   it("renders a not-found view for a 404 without an error alert", async () => {

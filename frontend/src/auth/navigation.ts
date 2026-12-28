@@ -37,6 +37,10 @@ export const ROLE_NAVIGATION = {
       to: getRoleTripsPath("mechanic"),
       label: "Trasy",
     },
+    {
+      to: "/mechanic/dtc",
+      label: "Katalog DTC",
+    },
   ],
   admin: [
     {

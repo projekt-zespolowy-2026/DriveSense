@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { getDtcAdvice } from "@/lib/dtc-format"
 import type { TripRole } from "@/lib/trip-format"
 import { cn } from "@/lib/utils"
 
@@ -85,7 +86,15 @@ function DtcDetailsSkeleton() {
   )
 }
 
-function DtcDetailsCard({ entry }: { entry: DtcCode }) {
+function DtcDetailsCard({
+  entry,
+  role,
+}: {
+  entry: DtcCode
+  role: TripRole
+}) {
+  const advice = getDtcAdvice(entry, role)
+
   return (
     <Card>
       <CardHeader>
@@ -100,22 +109,10 @@ function DtcDetailsCard({ entry }: { entry: DtcCode }) {
       <CardContent className="flex flex-col gap-5">
         <section className="flex flex-col gap-1">
           <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Wskazówka dla kierowcy
+            {advice.title}
           </h2>
-          <p className="text-sm leading-relaxed break-words">
-            {entry.driver_advice}
-          </p>
+          <p className="text-sm leading-relaxed break-words">{advice.text}</p>
         </section>
-        {entry.mechanic_advice ? (
-          <section className="flex flex-col gap-1">
-            <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Wskazówka dla mechanika
-            </h2>
-            <p className="text-sm leading-relaxed break-words">
-              {entry.mechanic_advice}
-            </p>
-          </section>
-        ) : null}
       </CardContent>
     </Card>
   )
@@ -176,7 +173,7 @@ function DtcDetailsContent({ code, role }: { code: string; role: TripRole }) {
   return (
     <section className="flex flex-col gap-6">
       <DtcPageHeader role={role} />
-      <DtcDetailsCard entry={dtcQuery.data} />
+      <DtcDetailsCard entry={dtcQuery.data} role={role} />
     </section>
   )
 }
