@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  DRIVER_RECENT_TRIPS_LIMIT,
   formatDateTime,
   formatDuration,
   getDtcDetailsPath,
   getRoleTripsPath,
   getTripDetailsPath,
+  getVehicleTripsPath,
   TELEMETRY_MAX_POINTS,
   TRIP_SOURCE_LABELS,
   TRIPS_PAGE_SIZE,
@@ -15,6 +17,7 @@ describe("trip constants", () => {
   it("exposes the shared limits", () => {
     expect(TELEMETRY_MAX_POINTS).toBe(300)
     expect(TRIPS_PAGE_SIZE).toBe(20)
+    expect(DRIVER_RECENT_TRIPS_LIMIT).toBe(5)
   })
 })
 
@@ -37,6 +40,15 @@ describe("path builders", () => {
   it("builds role-scoped trip details paths", () => {
     expect(getTripDetailsPath("driver", 42)).toBe("/driver/trips/42")
     expect(getTripDetailsPath("mechanic", 7)).toBe("/mechanic/trips/7")
+  })
+
+  it("builds the filtered vehicle trips path", () => {
+    expect(getVehicleTripsPath("driver", 7)).toBe(
+      "/driver/trips?vehicle_id=7",
+    )
+    expect(getVehicleTripsPath("mechanic", 12)).toBe(
+      "/mechanic/trips?vehicle_id=12",
+    )
   })
 
   it("builds role-scoped DTC details paths with encoded codes", () => {

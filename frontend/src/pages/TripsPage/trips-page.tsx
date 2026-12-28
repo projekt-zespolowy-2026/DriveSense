@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router"
 
 import { useListTrips, useListVehicles } from "@/api/generated"
-import type { Trip, Vehicle } from "@/api/generated/model"
+import type { Trip } from "@/api/generated/model"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -30,9 +30,9 @@ import {
   TRIP_SOURCE_LABELS,
   type TripRole,
 } from "@/lib/trip-format"
+import { formatVehicleLabel, VEHICLES_LIMIT } from "@/lib/vehicle-format"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
-const VEHICLES_LIMIT = 200
 
 function parsePositiveInteger(value: string | null): number | undefined {
   if (!value || !POSITIVE_INTEGER_PATTERN.test(value)) {
@@ -45,25 +45,6 @@ function parsePositiveInteger(value: string | null): number | undefined {
   }
 
   return parsed
-}
-
-function formatVehicleLabel(vehicle: Vehicle): string {
-  const name = [vehicle.make, vehicle.model]
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(" ")
-  const vin = vehicle.vin.trim()
-
-  if (name && vin) {
-    return `${name} (${vin})`
-  }
-  if (name) {
-    return `${name} (#${vehicle.id})`
-  }
-  if (vin) {
-    return vin
-  }
-  return `Pojazd #${vehicle.id}`
 }
 
 function TripVehicle({ trip }: { trip: Trip }) {
