@@ -74,6 +74,8 @@ describe("protected routes and role routing", () => {
     ["/mechanic/dtc/P0420", "/mechanic/dtc/P0420", "Mechanik"],
     ["/mechanic/import", "/mechanic/import", "Mechanik"],
     ["/admin?section=users#list", "/admin?section=users#list", "Administrator"],
+    ["/admin/import", "/admin/import", "Administrator"],
+    ["/admin/trips/11", "/admin/trips/11", "Administrator"],
   ])(
     "redirects anonymous users from %s to /login with returnTo",
     async (path, expectedReturnTo, heading) => {
@@ -278,6 +280,87 @@ describe("protected routes and role routing", () => {
     expect(router.state.location.pathname).toBe("/mechanic/import")
   })
 
+  it("allows an authenticated admin on the importer route", async () => {
+    mockAuthenticatedAs(testAdminUser)
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/admin/import"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Importer tras" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("group", { name: "Strefa upuszczania pliku" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Wróć do panelu administratora" }),
+    ).toHaveAttribute("href", "/admin")
+    expect(router.state.location.pathname).toBe("/admin/import")
+  })
+
+  it("links the admin dashboard to the importer and opens it", async () => {
+    const user = userEvent.setup()
+    mockAuthenticatedAs(testAdminUser)
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/admin"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Administrator" }),
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole("link", { name: "Importuj trasę z pliku" }),
+    )
+
+    expect(
+      await screen.findByRole("heading", { name: "Importer tras" }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/admin/import")
+  })
+
+  it("allows an authenticated admin on the trip details route with back to admin", async () => {
+    mockAuthenticatedAs(testAdminUser)
+    const trip: Trip = {
+      id: 11,
+      device_id: "device-11",
+      vehicle_id: 7,
+      vin: "WAUZZZ8V0JA123456",
+      start_time: "2026-12-01T10:00:00Z",
+      end_time: "2026-12-01T10:25:00Z",
+      source: "import_json",
+      dtc_codes: ["P0420"],
+      created_at: "2026-12-01T10:25:00Z",
+    }
+    server.use(
+      http.get(apiUrl("/trips/11"), () => HttpResponse.json(trip)),
+      http.get(apiUrl("/trips/11/telemetry"), () =>
+        HttpResponse.json({ trip_id: 11, total: 0, items: [] }),
+      ),
+      http.get(apiUrl("/trips/11/health"), () => problemResponse(404)),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/admin/trips/11"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Szczegóły trasy" }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText("WAUZZZ8V0JA123456"),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Wróć do panelu administratora" }),
+    ).toHaveAttribute("href", "/admin")
+    expect(screen.getByText("P0420")).toBeInTheDocument()
+    expect(
+      screen.queryByRole("link", { name: "P0420" }),
+    ).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/admin/trips/11")
+  })
+
   it("allows an authenticated driver on the DTC details route", async () => {
     mockAuthenticatedAs(testUser)
     server.use(
@@ -377,15 +460,20 @@ describe("protected routes and role routing", () => {
     ["driver -> mechanic DTC details", testUser, "/mechanic/dtc/P0420", "/driver", "Kierowca", "Kod DTC"],
     ["driver -> mechanic importer", testUser, "/mechanic/import", "/driver", "Kierowca", "Importer tras"],
     ["driver -> admin", testUser, "/admin?section=users", "/driver", "Kierowca", "Administrator"],
+    ["driver -> admin importer", testUser, "/admin/import", "/driver", "Kierowca", "Importer tras"],
+    ["driver -> admin trip details", testUser, "/admin/trips/11", "/driver", "Kierowca", "Szczegóły trasy"],
     ["mechanic -> driver", testMechanicUser, "/driver?tab=trips", "/mechanic", "Mechanik", "Kierowca"],
     ["mechanic -> driver trips", testMechanicUser, "/driver/trips", "/mechanic", "Mechanik", "Trasy"],
     ["mechanic -> driver trip details", testMechanicUser, "/driver/trips/11", "/mechanic", "Mechanik", "Szczegóły trasy"],
     ["mechanic -> driver DTC details", testMechanicUser, "/driver/dtc/P0420", "/mechanic", "Mechanik", "Kod DTC"],
     ["mechanic -> admin", testMechanicUser, "/admin?section=users", "/mechanic", "Mechanik", "Administrator"],
+    ["mechanic -> admin importer", testMechanicUser, "/admin/import", "/mechanic", "Mechanik", "Importer tras"],
+    ["mechanic -> admin trip details", testMechanicUser, "/admin/trips/11", "/mechanic", "Mechanik", "Szczegóły trasy"],
     ["admin -> driver", testAdminUser, "/driver?tab=trips", "/admin", "Administrator", "Kierowca"],
     ["admin -> driver trips", testAdminUser, "/driver/trips", "/admin", "Administrator", "Trasy"],
     ["admin -> mechanic", testAdminUser, "/mechanic?tab=service", "/admin", "Administrator", "Mechanik"],
     ["admin -> mechanic trips", testAdminUser, "/mechanic/trips", "/admin", "Administrator", "Trasy"],
+    ["admin -> mechanic importer", testAdminUser, "/mechanic/import", "/admin", "Administrator", "Importer tras"],
   ]
 
   it.each(wrongRoleCases)(

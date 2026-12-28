@@ -1,4 +1,8 @@
+import { Link } from "react-router"
+
 import { PlaceholderSection } from "@/components/PlaceholderSection"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 const SECTIONS = [
   "Użytkownicy",
@@ -11,13 +15,29 @@ const SECTIONS = [
 export function AdminHomePage() {
   return (
     <>
-      <h1 className="font-heading text-2xl font-semibold tracking-wider uppercase">
-        Administrator
-      </h1>
-      <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
-        Administrator zarządza użytkownikami, pojazdami, urządzeniami, tokenami
-        urządzeń i przypisaniami.
-      </p>
+      <header className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-2xl font-semibold tracking-wider uppercase">
+            Administrator
+          </h1>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
+            Administrator zarządza użytkownikami, pojazdami, urządzeniami,
+            tokenami urządzeń i przypisaniami oraz może importować trasy z
+            plików.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/admin/import"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "w-fit",
+            )}
+          >
+            Importuj trasę z pliku
+          </Link>
+        </div>
+      </header>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SECTIONS.map((title) => (
           <PlaceholderSection key={title} title={title} />

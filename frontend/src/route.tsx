@@ -72,7 +72,14 @@ export const routes: RouteObject[] = [
             <RootLayout />
           </RequireRole>
         ),
-        children: [{ index: true, Component: AdminHomePage }],
+        children: [
+          { index: true, Component: AdminHomePage },
+          { path: "import", element: <TripImportPage role="admin" /> },
+          {
+            path: "trips/:tripId",
+            element: <TripDetailsPage role="admin" />,
+          },
+        ],
       },
     ],
   },

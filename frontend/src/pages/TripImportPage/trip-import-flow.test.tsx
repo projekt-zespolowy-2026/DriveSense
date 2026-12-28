@@ -9,6 +9,7 @@ import {
   problemResponse,
   TEST_API_BASE_URL,
   testAccessTokenResponse,
+  testAdminUser,
   testMechanicUser,
   validationResponse,
 } from "@/test/mocks/handlers"
@@ -143,6 +144,43 @@ describe("trip import flow", () => {
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe("/mechanic/trips/102")
     expect(received).toEqual({ contentType: "text/csv", body: exampleCsvRaw })
+  })
+
+  it("lets an admin import and navigates to the admin trip details route", async () => {
+    const user = userEvent.setup()
+    mockAuthenticatedAs(testAdminUser)
+    const trip = makeTrip(202, "import_json")
+    mockTripDetails(trip)
+    server.use(
+      http.post(apiUrl("/trips/import"), () =>
+        HttpResponse.json(
+          { trip, duplicate: false } satisfies TripIngestResult,
+          { status: 201 },
+        ),
+      ),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/admin/import"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Importer tras" }),
+    ).toBeInTheDocument()
+    await uploadAndSubmit(
+      user,
+      "trip_healthy.json",
+      healthyJsonRaw,
+      "application/json",
+    )
+
+    expect(
+      await screen.findByRole("heading", { name: "Szczegóły trasy" }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/admin/trips/202")
+    expect(
+      screen.getByRole("link", { name: "Wróć do panelu administratora" }),
+    ).toHaveAttribute("href", "/admin")
   })
 
   it("shows a clear duplicate message and navigates to the existing trip", async () => {
