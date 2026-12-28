@@ -70,6 +70,7 @@ describe("protected routes and role routing", () => {
     ["/driver/dtc/P0420", "/driver/dtc/P0420", "Kierowca"],
     ["/mechanic?tab=service", "/mechanic?tab=service", "Mechanik"],
     ["/mechanic/trips/11", "/mechanic/trips/11", "Mechanik"],
+    ["/mechanic/dtc/P0420", "/mechanic/dtc/P0420", "Mechanik"],
     ["/admin?section=users#list", "/admin?section=users#list", "Administrator"],
   ])(
     "redirects anonymous users from %s to /login with returnTo",
@@ -248,6 +249,42 @@ describe("protected routes and role routing", () => {
     expect(router.state.location.pathname).toBe("/driver/dtc/P0420")
   })
 
+  it("allows an authenticated mechanic on the DTC details route with mechanic advice", async () => {
+    mockAuthenticatedAs(testMechanicUser)
+    server.use(
+      http.get(apiUrl("/dtc/P0420"), () =>
+        HttpResponse.json({
+          code: "P0420",
+          description_pl: "Sprawność katalizatora poniżej progu",
+          severity: "moderate",
+          driver_advice: "Umów wizytę w serwisie.",
+          mechanic_advice: "Sprawdź sprawność katalizatora i sond lambda.",
+        }),
+      ),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/mechanic/dtc/P0420"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Kod DTC" }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText("Sprawdź sprawność katalizatora i sond lambda."),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { name: "Wskazówka dla mechanika" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Wskazówka dla kierowcy" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Wróć do panelu mechanika" }),
+    ).toHaveAttribute("href", "/mechanic")
+    expect(router.state.location.pathname).toBe("/mechanic/dtc/P0420")
+  })
+
   it("renders the trip not-found view for a foreign trip route", async () => {
     mockAuthenticatedAs(testUser)
     server.use(
@@ -278,6 +315,7 @@ describe("protected routes and role routing", () => {
     ["driver -> mechanic", testUser, "/mechanic?tab=service", "/driver", "Kierowca", "Mechanik"],
     ["driver -> mechanic trips", testUser, "/mechanic/trips", "/driver", "Kierowca", "Trasy"],
     ["driver -> mechanic trip details", testUser, "/mechanic/trips/11", "/driver", "Kierowca", "Szczegóły trasy"],
+    ["driver -> mechanic DTC details", testUser, "/mechanic/dtc/P0420", "/driver", "Kierowca", "Kod DTC"],
     ["driver -> admin", testUser, "/admin?section=users", "/driver", "Kierowca", "Administrator"],
     ["mechanic -> driver", testMechanicUser, "/driver?tab=trips", "/mechanic", "Mechanik", "Kierowca"],
     ["mechanic -> driver trips", testMechanicUser, "/driver/trips", "/mechanic", "Mechanik", "Trasy"],

@@ -58,6 +58,7 @@ export const routes: RouteObject[] = [
             path: "trips/:tripId",
             element: <TripDetailsPage role="mechanic" />,
           },
+          { path: "dtc/:code", element: <DtcDetailsPage role="mechanic" /> },
         ],
       },
       {
