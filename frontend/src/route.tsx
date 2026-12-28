@@ -10,6 +10,7 @@ import { LoginPage } from "./pages/LoginPage"
 import { MechanicHomePage } from "./pages/MechanicHomePage"
 import { NotFoundPage } from "./pages/NotFoundPage"
 import { RootLayout } from "./pages/RootLayout"
+import { TripsPage } from "./pages/TripsPage"
 
 export const routes: RouteObject[] = [
   {
@@ -31,7 +32,10 @@ export const routes: RouteObject[] = [
             <RootLayout />
           </RequireRole>
         ),
-        children: [{ index: true, Component: DriverHomePage }],
+        children: [
+          { index: true, Component: DriverHomePage },
+          { path: "trips", element: <TripsPage role="driver" /> },
+        ],
       },
       {
         path: "/mechanic",
@@ -40,7 +44,10 @@ export const routes: RouteObject[] = [
             <RootLayout />
           </RequireRole>
         ),
-        children: [{ index: true, Component: MechanicHomePage }],
+        children: [
+          { index: true, Component: MechanicHomePage },
+          { path: "trips", element: <TripsPage role="mechanic" /> },
+        ],
       },
       {
         path: "/admin",

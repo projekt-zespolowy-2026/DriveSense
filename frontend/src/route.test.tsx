@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
 import { describe, expect, it } from "vitest"
@@ -109,15 +109,68 @@ describe("protected routes and role routing", () => {
     },
   )
 
+  it.each([
+    ["driver", "/driver/trips", "Panel kierowcy", testUser],
+    ["mechanic", "/mechanic/trips", "Panel mechanika", testMechanicUser],
+  ] as const)(
+    "allows authenticated %s users on their trips route %s with active navigation",
+    async (_role, path, homeLabel, user) => {
+      mockAuthenticatedAs(user)
+      server.use(
+        http.get(apiUrl("/trips"), () =>
+          HttpResponse.json({
+            items: [],
+            total: 0,
+            limit: 20,
+            offset: 0,
+          }),
+        ),
+        http.get(apiUrl("/vehicles"), () =>
+          HttpResponse.json({
+            items: [],
+            total: 0,
+            limit: 200,
+            offset: 0,
+          }),
+        ),
+      )
+      const { router } = renderWithRouter(routes, {
+        initialEntries: [path],
+        withAuth: true,
+      })
+
+      expect(
+        await screen.findByRole("heading", { name: "Trasy" }),
+      ).toBeInTheDocument()
+      expect(await screen.findByText("Brak tras")).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(path)
+
+      const nav = screen.getByRole("navigation", {
+        name: "Nawigacja główna",
+      })
+      expect(within(nav).getByRole("link", { name: "Trasy" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      )
+      expect(
+        within(nav).getByRole("link", { name: homeLabel }),
+      ).not.toHaveAttribute("aria-current")
+    },
+  )
+
   const wrongRoleCases: ReadonlyArray<
     readonly [string, User, string, string, string, string]
   > = [
     ["driver -> mechanic", testUser, "/mechanic?tab=service", "/driver", "Kierowca", "Mechanik"],
+    ["driver -> mechanic trips", testUser, "/mechanic/trips", "/driver", "Kierowca", "Trasy"],
     ["driver -> admin", testUser, "/admin?section=users", "/driver", "Kierowca", "Administrator"],
     ["mechanic -> driver", testMechanicUser, "/driver?tab=trips", "/mechanic", "Mechanik", "Kierowca"],
+    ["mechanic -> driver trips", testMechanicUser, "/driver/trips", "/mechanic", "Mechanik", "Trasy"],
     ["mechanic -> admin", testMechanicUser, "/admin?section=users", "/mechanic", "Mechanik", "Administrator"],
     ["admin -> driver", testAdminUser, "/driver?tab=trips", "/admin", "Administrator", "Kierowca"],
+    ["admin -> driver trips", testAdminUser, "/driver/trips", "/admin", "Administrator", "Trasy"],
     ["admin -> mechanic", testAdminUser, "/mechanic?tab=service", "/admin", "Administrator", "Mechanik"],
+    ["admin -> mechanic trips", testAdminUser, "/mechanic/trips", "/admin", "Administrator", "Trasy"],
   ]
 
   it.each(wrongRoleCases)(
