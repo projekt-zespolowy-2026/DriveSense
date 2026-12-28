@@ -114,6 +114,7 @@ const roleCases: ReadonlyArray<{
     navItems: [
       { label: "Panel mechanika", href: "/mechanic" },
       { label: "Trasy", href: "/mechanic/trips" },
+      { label: "Katalog DTC", href: "/mechanic/dtc" },
     ],
     user: testMechanicUser,
   },
@@ -372,6 +373,35 @@ describe("authenticated role shell", () => {
       ).not.toHaveAttribute("aria-current")
     },
   )
+
+  it("keeps the Katalog DTC navigation item active on mechanic DTC routes", () => {
+    renderWithProviders(
+      <AuthContext.Provider
+        value={createAuthContextValue(testMechanicUser)}
+      >
+        <MemoryRouter initialEntries={["/mechanic/dtc/P0115"]}>
+          <Routes>
+            <Route path="/mechanic" element={<RootLayout />}>
+              <Route path="dtc/:code" element={<h1>Kod DTC</h1>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    expect(
+      screen.getByRole("heading", { name: "Kod DTC" }),
+    ).toBeInTheDocument()
+    const nav = screen.getByRole("navigation", {
+      name: "Nawigacja główna",
+    })
+    expect(
+      within(nav).getByRole("link", { name: "Katalog DTC" }),
+    ).toHaveAttribute("aria-current", "page")
+    expect(
+      within(nav).getByRole("link", { name: "Panel mechanika" }),
+    ).not.toHaveAttribute("aria-current")
+  })
 })
 
 describe("logout", () => {
