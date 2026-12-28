@@ -256,7 +256,7 @@ describe("protected routes and role routing", () => {
     ).not.toHaveAttribute("aria-current")
   })
 
-  it("allows an authenticated mechanic on the importer placeholder route", async () => {
+  it("allows an authenticated mechanic on the importer route", async () => {
     mockAuthenticatedAs(testMechanicUser)
     const { router } = renderWithRouter(routes, {
       initialEntries: ["/mechanic/import"],
@@ -267,7 +267,10 @@ describe("protected routes and role routing", () => {
       await screen.findByRole("heading", { name: "Importer tras" }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText("Importer w przygotowaniu"),
+      screen.getByRole("group", { name: "Strefa upuszczania pliku" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Pobierz przykładowy plik CSV" }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole("link", { name: "Wróć do panelu mechanika" }),
