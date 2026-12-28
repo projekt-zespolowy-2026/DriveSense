@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router"
 
+import { getRoleHomePath } from "@/auth/role-home"
 import { useGetTrip } from "@/api/generated"
 import type { Trip } from "@/api/generated/model"
 import { isProblemError } from "@/api/problem"
@@ -30,6 +31,8 @@ import { cn } from "@/lib/utils"
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 const MISSING_VALUE = "—"
 
+type TripDetailsRole = TripRole | "admin"
+
 function parsePositiveInteger(
   value: string | null | undefined,
 ): number | undefined {
@@ -45,21 +48,25 @@ function parsePositiveInteger(
   return parsed
 }
 
-function BackToTripsLink({ role }: { role: TripRole }) {
+function BackToTripsLink({ role }: { role: TripDetailsRole }) {
   return (
     <Link
-      to={getRoleTripsPath(role)}
+      to={
+        role === "admin" ? getRoleHomePath("admin") : getRoleTripsPath(role)
+      }
       className={cn(
         buttonVariants({ variant: "outline", size: "sm" }),
         "w-fit",
       )}
     >
-      Wróć do listy tras
+      {role === "admin"
+        ? "Wróć do panelu administratora"
+        : "Wróć do listy tras"}
     </Link>
   )
 }
 
-function TripPageHeader({ role }: { role: TripRole }) {
+function TripPageHeader({ role }: { role: TripDetailsRole }) {
   return (
     <header className="flex flex-col gap-3">
       <BackToTripsLink role={role} />
@@ -70,7 +77,7 @@ function TripPageHeader({ role }: { role: TripRole }) {
   )
 }
 
-function TripNotFoundView({ role }: { role: TripRole }) {
+function TripNotFoundView({ role }: { role: TripDetailsRole }) {
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-2">
@@ -178,7 +185,7 @@ function TripMetadataCard({ trip }: { trip: Trip }) {
   )
 }
 
-function TripDtcCodesCard({ role, trip }: { role: TripRole; trip: Trip }) {
+function TripDtcCodesCard({ role, trip }: { role: TripDetailsRole; trip: Trip }) {
   return (
     <Card>
       <CardHeader>
@@ -197,12 +204,16 @@ function TripDtcCodesCard({ role, trip }: { role: TripRole; trip: Trip }) {
           >
             {trip.dtc_codes.map((code) => (
               <li key={code}>
-                <Badge
-                  variant="destructive"
-                  render={<Link to={getDtcDetailsPath(role, code)} />}
-                >
-                  {code}
-                </Badge>
+                {role === "admin" ? (
+                  <Badge variant="destructive">{code}</Badge>
+                ) : (
+                  <Badge
+                    variant="destructive"
+                    render={<Link to={getDtcDetailsPath(role, code)} />}
+                  >
+                    {code}
+                  </Badge>
+                )}
               </li>
             ))}
           </ul>
@@ -216,7 +227,7 @@ function TripDetailsContent({
   role,
   tripId,
 }: {
-  role: TripRole
+  role: TripDetailsRole
   tripId: number
 }) {
   const tripQuery = useGetTrip(tripId)
@@ -284,7 +295,7 @@ function TripDetailsContent({
 }
 
 export interface TripDetailsPageProps {
-  role: TripRole
+  role: TripDetailsRole
 }
 
 export function TripDetailsPage({ role }: TripDetailsPageProps) {

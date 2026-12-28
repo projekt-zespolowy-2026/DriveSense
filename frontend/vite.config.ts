@@ -15,6 +15,12 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
   },
   server: {
+    fs: {
+      allow: [
+        path.resolve(import.meta.dirname),
+        path.resolve(import.meta.dirname, ".."),
+      ],
+    },
     proxy: {
       // Dev proxy: frontend calls relative "/api/v1/..." paths, Vite forwards
       // them to the local backend (no CORS in dev). Override the target with
