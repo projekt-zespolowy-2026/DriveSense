@@ -6,6 +6,7 @@ import { RequireRole } from "./auth/RequireRole"
 import { RoleHomeRedirect } from "./auth/RoleHomeRedirect"
 import { AdminHomePage } from "./pages/AdminHomePage"
 import { DriverHomePage } from "./pages/DriverHomePage"
+import { DtcDetailsPage } from "./pages/DtcDetailsPage"
 import { LoginPage } from "./pages/LoginPage"
 import { MechanicHomePage } from "./pages/MechanicHomePage"
 import { NotFoundPage } from "./pages/NotFoundPage"
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
             path: "trips/:tripId",
             element: <TripDetailsPage role="driver" />,
           },
+          { path: "dtc/:code", element: <DtcDetailsPage role="driver" /> },
         ],
       },
       {

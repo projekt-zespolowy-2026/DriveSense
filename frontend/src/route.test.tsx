@@ -67,6 +67,7 @@ describe("protected routes and role routing", () => {
     ["/driver", "/driver", "Kierowca"],
     ["/driver?tab=trips&page=2", "/driver?tab=trips&page=2", "Kierowca"],
     ["/driver/trips/11", "/driver/trips/11", "Kierowca"],
+    ["/driver/dtc/P0420", "/driver/dtc/P0420", "Kierowca"],
     ["/mechanic?tab=service", "/mechanic?tab=service", "Mechanik"],
     ["/mechanic/trips/11", "/mechanic/trips/11", "Mechanik"],
     ["/admin?section=users#list", "/admin?section=users#list", "Administrator"],
@@ -218,6 +219,35 @@ describe("protected routes and role routing", () => {
     },
   )
 
+  it("allows an authenticated driver on the DTC details route", async () => {
+    mockAuthenticatedAs(testUser)
+    server.use(
+      http.get(apiUrl("/dtc/P0420"), () =>
+        HttpResponse.json({
+          code: "P0420",
+          description_pl: "Sprawność katalizatora poniżej progu",
+          severity: "moderate",
+          driver_advice: "Umów wizytę w serwisie.",
+        }),
+      ),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/driver/dtc/P0420"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Kod DTC" }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText("Sprawność katalizatora poniżej progu"),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Wróć do panelu kierowcy" }),
+    ).toHaveAttribute("href", "/driver")
+    expect(router.state.location.pathname).toBe("/driver/dtc/P0420")
+  })
+
   it("renders the trip not-found view for a foreign trip route", async () => {
     mockAuthenticatedAs(testUser)
     server.use(
@@ -252,6 +282,7 @@ describe("protected routes and role routing", () => {
     ["mechanic -> driver", testMechanicUser, "/driver?tab=trips", "/mechanic", "Mechanik", "Kierowca"],
     ["mechanic -> driver trips", testMechanicUser, "/driver/trips", "/mechanic", "Mechanik", "Trasy"],
     ["mechanic -> driver trip details", testMechanicUser, "/driver/trips/11", "/mechanic", "Mechanik", "Szczegóły trasy"],
+    ["mechanic -> driver DTC details", testMechanicUser, "/driver/dtc/P0420", "/mechanic", "Mechanik", "Kod DTC"],
     ["mechanic -> admin", testMechanicUser, "/admin?section=users", "/mechanic", "Mechanik", "Administrator"],
     ["admin -> driver", testAdminUser, "/driver?tab=trips", "/admin", "Administrator", "Kierowca"],
     ["admin -> driver trips", testAdminUser, "/driver/trips", "/admin", "Administrator", "Trasy"],

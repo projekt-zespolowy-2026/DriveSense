@@ -30,6 +30,8 @@ import {
 } from "@/lib/vehicle-format"
 import { cn } from "@/lib/utils"
 
+import { DtcWarningsSection } from "./dtc-warnings-section"
+
 interface RetryableAlertProps {
   title: string
   description: string
@@ -423,14 +425,24 @@ export function DriverHomePage() {
           }}
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <RecentTripsSection
+        <>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <RecentTripsSection
+              trips={trips}
+              vehicles={vehicles}
+              isPending={tripsQuery.isPending}
+            />
+            <HealthScoreSection
+              trips={trips}
+              isPending={tripsQuery.isPending}
+            />
+          </div>
+          <DtcWarningsSection
             trips={trips}
             vehicles={vehicles}
             isPending={tripsQuery.isPending}
           />
-          <HealthScoreSection trips={trips} isPending={tripsQuery.isPending} />
-        </div>
+        </>
       )}
     </section>
   )
