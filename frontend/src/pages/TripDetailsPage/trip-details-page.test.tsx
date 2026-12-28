@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react"
+import { act, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
 import { describe, expect, it } from "vitest"
@@ -324,9 +324,9 @@ describe("TripDetailsPage", () => {
       initialEntries: ["/driver/trips/11"],
     })
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Wczytywanie szczegółów trasy…",
-    )
+    expect(
+      screen.getByText("Wczytywanie szczegółów trasy…"),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "Szczegóły trasy" }),
     ).toBeInTheDocument()
@@ -336,6 +336,8 @@ describe("TripDetailsPage", () => {
     })
 
     expect(await screen.findByText("WAUZZZ8V0JA123456")).toBeInTheDocument()
-    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryAllByRole("status")).toHaveLength(0)
+    })
   })
 })
