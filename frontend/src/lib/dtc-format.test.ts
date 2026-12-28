@@ -5,6 +5,7 @@ import {
   DTC_SEVERITIES,
   DTC_SEVERITY_LABELS,
   DTC_SEVERITY_ORDER,
+  getDtcAdvice,
   parseDtcSeverity,
 } from "./dtc-format"
 
@@ -35,5 +36,44 @@ describe("DTC severity formatting", () => {
 
   it("uses a small page size for the catalog", () => {
     expect(DTC_CATALOG_PAGE_SIZE).toBe(5)
+  })
+})
+
+describe("getDtcAdvice", () => {
+  const entry = {
+    driver_advice: "Wskazówka dla kierowcy.",
+    mechanic_advice: "Wskazówka dla mechanika.",
+  }
+
+  it("returns mechanic advice for mechanics when present", () => {
+    expect(getDtcAdvice(entry, "mechanic")).toEqual({
+      title: "Wskazówka dla mechanika",
+      text: "Wskazówka dla mechanika.",
+    })
+  })
+
+  it("falls back to driver advice for mechanics when mechanic advice is missing", () => {
+    expect(
+      getDtcAdvice({ driver_advice: entry.driver_advice }, "mechanic"),
+    ).toEqual({
+      title: "Wskazówka dla kierowcy",
+      text: entry.driver_advice,
+    })
+    expect(
+      getDtcAdvice(
+        { driver_advice: entry.driver_advice, mechanic_advice: "  " },
+        "mechanic",
+      ),
+    ).toEqual({
+      title: "Wskazówka dla kierowcy",
+      text: entry.driver_advice,
+    })
+  })
+
+  it("always returns driver advice for drivers", () => {
+    expect(getDtcAdvice(entry, "driver")).toEqual({
+      title: "Wskazówka dla kierowcy",
+      text: entry.driver_advice,
+    })
   })
 })

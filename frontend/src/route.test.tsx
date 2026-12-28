@@ -72,6 +72,7 @@ describe("protected routes and role routing", () => {
     ["/mechanic/trips/11", "/mechanic/trips/11", "Mechanik"],
     ["/mechanic/dtc", "/mechanic/dtc", "Mechanik"],
     ["/mechanic/dtc/P0420", "/mechanic/dtc/P0420", "Mechanik"],
+    ["/mechanic/import", "/mechanic/import", "Mechanik"],
     ["/admin?section=users#list", "/admin?section=users#list", "Administrator"],
   ])(
     "redirects anonymous users from %s to /login with returnTo",
@@ -255,6 +256,25 @@ describe("protected routes and role routing", () => {
     ).not.toHaveAttribute("aria-current")
   })
 
+  it("allows an authenticated mechanic on the importer placeholder route", async () => {
+    mockAuthenticatedAs(testMechanicUser)
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/mechanic/import"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Importer tras" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("Importer w przygotowaniu"),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Wróć do panelu mechanika" }),
+    ).toHaveAttribute("href", "/mechanic")
+    expect(router.state.location.pathname).toBe("/mechanic/import")
+  })
+
   it("allows an authenticated driver on the DTC details route", async () => {
     mockAuthenticatedAs(testUser)
     server.use(
@@ -352,6 +372,7 @@ describe("protected routes and role routing", () => {
     ["driver -> mechanic trip details", testUser, "/mechanic/trips/11", "/driver", "Kierowca", "Szczegóły trasy"],
     ["driver -> mechanic DTC catalog", testUser, "/mechanic/dtc", "/driver", "Kierowca", "Katalog DTC"],
     ["driver -> mechanic DTC details", testUser, "/mechanic/dtc/P0420", "/driver", "Kierowca", "Kod DTC"],
+    ["driver -> mechanic importer", testUser, "/mechanic/import", "/driver", "Kierowca", "Importer tras"],
     ["driver -> admin", testUser, "/admin?section=users", "/driver", "Kierowca", "Administrator"],
     ["mechanic -> driver", testMechanicUser, "/driver?tab=trips", "/mechanic", "Mechanik", "Kierowca"],
     ["mechanic -> driver trips", testMechanicUser, "/driver/trips", "/mechanic", "Mechanik", "Trasy"],

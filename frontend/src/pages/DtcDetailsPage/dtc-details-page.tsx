@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { getDtcAdvice } from "@/lib/dtc-format"
 import type { TripRole } from "@/lib/trip-format"
 import { cn } from "@/lib/utils"
 
@@ -83,20 +84,6 @@ function DtcDetailsSkeleton() {
       </CardContent>
     </Card>
   )
-}
-
-function getDtcAdvice(
-  entry: DtcCode,
-  role: TripRole,
-): { title: string; text: string } {
-  const mechanicAdvice =
-    role === "mechanic" ? entry.mechanic_advice?.trim() : undefined
-
-  if (mechanicAdvice) {
-    return { title: "Wskazówka dla mechanika", text: mechanicAdvice }
-  }
-
-  return { title: "Wskazówka dla kierowcy", text: entry.driver_advice }
 }
 
 function DtcDetailsCard({

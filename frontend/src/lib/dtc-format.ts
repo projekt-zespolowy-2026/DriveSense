@@ -1,4 +1,5 @@
-import type { DtcSeverity } from "@/api/generated/model"
+import type { DtcCode, DtcSeverity } from "@/api/generated/model"
+import type { TripRole } from "@/lib/trip-format"
 
 export const DTC_CATALOG_PAGE_SIZE = 5
 
@@ -24,4 +25,23 @@ export function parseDtcSeverity(
   value: string | null,
 ): DtcSeverity | undefined {
   return DTC_SEVERITIES.find((severity) => severity === value)
+}
+
+export interface DtcAdvice {
+  title: string
+  text: string
+}
+
+export function getDtcAdvice(
+  entry: Pick<DtcCode, "driver_advice" | "mechanic_advice">,
+  role: TripRole,
+): DtcAdvice {
+  const mechanicAdvice =
+    role === "mechanic" ? entry.mechanic_advice?.trim() : undefined
+
+  if (mechanicAdvice) {
+    return { title: "Wskazówka dla mechanika", text: mechanicAdvice }
+  }
+
+  return { title: "Wskazówka dla kierowcy", text: entry.driver_advice }
 }

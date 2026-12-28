@@ -7,11 +7,12 @@ import { DtcSeverityBadge } from "@/components/DtcSeverityBadge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { DTC_SEVERITY_ORDER } from "@/lib/dtc-format"
+import { DTC_SEVERITY_ORDER, getDtcAdvice } from "@/lib/dtc-format"
 import {
   formatDateTime,
   getDtcDetailsPath,
   getTripDetailsPath,
+  type TripRole,
 } from "@/lib/trip-format"
 import { formatTripVehicleLabel } from "@/lib/vehicle-format"
 
@@ -21,13 +22,14 @@ interface DtcWarningItemProps {
   isPending: boolean
   isError: boolean
   isFetching: boolean
+  role: TripRole
   onRetry: () => void
 }
 
-function DtcCodeLink({ code }: { code: string }) {
+function DtcCodeLink({ code, role }: { code: string; role: TripRole }) {
   return (
     <Link
-      to={getDtcDetailsPath("driver", code)}
+      to={getDtcDetailsPath(role, code)}
       className="font-mono text-sm font-semibold text-primary underline underline-offset-4 outline-none hover:text-primary/70 focus-visible:ring-2 focus-visible:ring-ring/30"
     >
       {code}
@@ -41,6 +43,7 @@ function DtcWarningItem({
   isPending,
   isError,
   isFetching,
+  role,
   onRetry,
 }: DtcWarningItemProps) {
   if (isPending) {
@@ -50,7 +53,7 @@ function DtcWarningItem({
         className="flex flex-col gap-2 border-l-2 border-border pl-3"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <DtcCodeLink code={code} />
+          <DtcCodeLink code={code} role={role} />
           <Skeleton aria-hidden="true" className="h-4 w-24" />
           <span className="sr-only">Wczytywanie opisu kodu {code}…</span>
         </div>
@@ -63,7 +66,7 @@ function DtcWarningItem({
   if (isError || !entry) {
     return (
       <li className="flex flex-col gap-2 border-l-2 border-destructive/50 pl-3">
-        <DtcCodeLink code={code} />
+        <DtcCodeLink code={code} role={role} />
         <div role="alert" className="flex flex-col gap-2">
           <p className="text-xs text-destructive">
             Nie udało się wczytać opisu kodu.
@@ -84,19 +87,21 @@ function DtcWarningItem({
     )
   }
 
+  const advice = getDtcAdvice(entry, role)
+
   return (
     <li className="flex flex-col gap-2 border-l-2 border-border pl-3">
       <div className="flex flex-wrap items-center gap-2">
-        <DtcCodeLink code={code} />
+        <DtcCodeLink code={code} role={role} />
         <DtcSeverityBadge severity={entry.severity} />
       </div>
       <p className="text-sm font-medium break-words">{entry.description_pl}</p>
       <div className="flex flex-col gap-0.5">
         <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          Wskazówka dla kierowcy
+          {advice.title}
         </p>
         <p className="text-sm leading-relaxed break-words text-muted-foreground">
-          {entry.driver_advice}
+          {advice.text}
         </p>
       </div>
     </li>
@@ -152,16 +157,21 @@ function sortTripCodes(
 }
 
 export interface DtcWarningsSectionProps {
+  role: TripRole
+  title?: string
   trips: Trip[]
   vehicles: readonly Vehicle[]
   isPending: boolean
 }
 
 export function DtcWarningsSection({
+  role,
+  title = "Ostrzeżenia DTC",
   trips,
   vehicles,
   isPending,
 }: DtcWarningsSectionProps) {
+  const headingId = `${role}-dtc-warnings-heading`
   const uniqueCodes = Array.from(
     new Set(trips.flatMap((trip) => trip.dtc_codes)),
   ).sort()
@@ -186,15 +196,12 @@ export function DtcWarningsSection({
   const tripGroups = trips.filter((trip) => trip.dtc_codes.length > 0)
 
   return (
-    <section
-      aria-labelledby="driver-dtc-warnings-heading"
-      className="flex flex-col gap-4"
-    >
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h2
-        id="driver-dtc-warnings-heading"
+        id={headingId}
         className="font-heading text-xl font-semibold tracking-wider uppercase"
       >
-        Ostrzeżenia DTC
+        {title}
       </h2>
       {isPending ? (
         <DtcWarningsSkeleton />
@@ -226,7 +233,7 @@ export function DtcWarningsSection({
                       </p>
                     </div>
                     <Link
-                      to={getTripDetailsPath("driver", trip.id)}
+                      to={getTripDetailsPath(role, trip.id)}
                       className="shrink-0 text-xs font-semibold tracking-widest text-primary uppercase underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/30"
                     >
                       Trasa #{trip.id}
@@ -247,6 +254,7 @@ export function DtcWarningsSection({
                             isPending={query?.isPending ?? false}
                             isError={query?.isError ?? false}
                             isFetching={query?.isFetching ?? false}
+                            role={role}
                             onRetry={() => {
                               void query?.refetch()
                             }}

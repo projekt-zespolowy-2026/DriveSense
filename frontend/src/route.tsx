@@ -10,6 +10,7 @@ import { DtcCatalogPage } from "./pages/DtcCatalogPage"
 import { DtcDetailsPage } from "./pages/DtcDetailsPage"
 import { LoginPage } from "./pages/LoginPage"
 import { MechanicHomePage } from "./pages/MechanicHomePage"
+import { MechanicImportPage } from "./pages/MechanicImportPage"
 import { NotFoundPage } from "./pages/NotFoundPage"
 import { RootLayout } from "./pages/RootLayout"
 import { TripDetailsPage } from "./pages/TripDetailsPage"
@@ -61,6 +62,7 @@ export const routes: RouteObject[] = [
           },
           { path: "dtc", Component: DtcCatalogPage },
           { path: "dtc/:code", element: <DtcDetailsPage role="mechanic" /> },
+          { path: "import", Component: MechanicImportPage },
         ],
       },
       {
