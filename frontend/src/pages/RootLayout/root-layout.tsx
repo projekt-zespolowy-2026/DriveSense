@@ -9,6 +9,7 @@ import {
   type RoleNavigationItem,
 } from "@/auth/navigation"
 import { getRoleHomePath } from "@/auth/role-home"
+import { ThemeToggle } from "@/components/ThemeToggle"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -149,6 +150,7 @@ export function RootLayout() {
             />
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <div className="hidden md:block">
               <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
                 <DropdownMenuTrigger

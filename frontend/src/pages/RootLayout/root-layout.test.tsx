@@ -9,6 +9,8 @@ import { AuthContext, type AuthContextValue } from "@/auth/auth-context"
 import type { LogoutResult } from "@/auth/session-store"
 import { getAccessToken } from "@/auth/token-store"
 import { routes } from "@/route"
+import { THEME_STORAGE_KEY } from "@/theme/theme"
+import { installMatchMediaMock } from "@/test/match-media"
 import {
   TEST_API_BASE_URL,
   problemResponse,
@@ -585,5 +587,35 @@ describe("logout", () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(logout).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("RootLayout theme toggle", () => {
+  it("switches the theme from the header and persists the choice", async () => {
+    installMatchMediaMock({ reducedMotion: true })
+    const user = userEvent.setup()
+    renderShellWithAuth(vi.fn(async () => ({ ok: true as const })))
+
+    const toggle = screen.getByRole("button", {
+      name: "Przełącz na motyw ciemny",
+    })
+    expect(toggle.closest("header")).not.toBeNull()
+    expect(toggle).toHaveTextContent("")
+
+    await user.click(toggle)
+
+    const darkToggle = screen.getByRole("button", {
+      name: "Przełącz na motyw jasny",
+    })
+    expect(document.documentElement).toHaveClass("dark")
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark")
+
+    await user.click(darkToggle)
+
+    expect(document.documentElement).not.toHaveClass("dark")
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light")
+    expect(
+      screen.getByRole("button", { name: "Przełącz na motyw ciemny" }),
+    ).toBeInTheDocument()
   })
 })

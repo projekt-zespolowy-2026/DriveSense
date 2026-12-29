@@ -7,18 +7,21 @@ import "./index.css"
 import { AuthProvider } from "@/auth/AuthProvider"
 import { Toaster } from "@/components/ui/toast"
 import { createQueryClient } from "@/lib/query-client"
+import { ThemeProvider } from "@/theme/ThemeProvider"
 import { router } from "./route"
 
 const queryClient = createQueryClient()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <Toaster>
-          <RouterProvider router={router} />
-        </Toaster>
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <Toaster>
+            <RouterProvider router={router} />
+          </Toaster>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   </StrictMode>,
 )
