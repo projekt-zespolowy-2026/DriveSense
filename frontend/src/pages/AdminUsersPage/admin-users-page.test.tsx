@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw"
 import { describe, expect, it } from "vitest"
 
 import type { User, UserList } from "@/api/generated/model"
+import { AuthContext, type AuthContextValue } from "@/auth/auth-context"
 import {
   problemResponse,
   TEST_API_BASE_URL,
@@ -30,9 +31,34 @@ function makeUser(id: number, overrides: Partial<User> = {}): User {
   }
 }
 
-function renderPage(initialEntry = "/admin/users") {
+function createAuthValue(user: User = testAdminUser): AuthContextValue {
+  return {
+    status: "authenticated",
+    user,
+    retry: async () => {},
+    login: async () => ({
+      ok: false as const,
+      error: new Error("not configured"),
+    }),
+    logout: async () => ({ ok: true as const }),
+  }
+}
+
+function renderPage(
+  initialEntry = "/admin/users",
+  currentUser: User = testAdminUser,
+) {
   return renderWithRouter(
-    [{ path: "/admin/users", element: <AdminUsersPage /> }],
+    [
+      {
+        path: "/admin/users",
+        element: (
+          <AuthContext.Provider value={createAuthValue(currentUser)}>
+            <AdminUsersPage />
+          </AuthContext.Provider>
+        ),
+      },
+    ],
     { initialEntries: [initialEntry] },
   )
 }

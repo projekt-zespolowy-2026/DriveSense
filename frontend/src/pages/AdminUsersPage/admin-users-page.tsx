@@ -3,6 +3,8 @@ import { useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { useListUsers } from "@/api/generated"
+import type { User } from "@/api/generated/model"
+import { useAuth } from "@/auth/auth-context"
 import { getRoleLabel } from "@/auth/navigation"
 import { RetryableAlert } from "@/components/RetryableAlert"
 import { Badge } from "@/components/ui/badge"
@@ -26,6 +28,7 @@ import {
 import { USER_STATUS_LABELS, USERS_PAGE_SIZE } from "@/lib/user-format"
 
 import { CreateUserDialog } from "./create-user-dialog"
+import { EditUserDialog } from "./edit-user-dialog"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 
@@ -56,11 +59,12 @@ function AdminUsersSkeleton() {
             <div
               key={index}
               aria-hidden="true"
-              className="grid grid-cols-2 gap-4 sm:grid-cols-[2fr_1fr_1fr]"
+              className="grid grid-cols-2 gap-4 sm:grid-cols-[2fr_1fr_1fr_auto]"
             >
               <Skeleton className="h-5 w-48 max-w-full" />
               <Skeleton className="h-5 w-24" />
               <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-16" />
             </div>
           ))}
         </div>
@@ -71,8 +75,10 @@ function AdminUsersSkeleton() {
 
 export function AdminUsersPage() {
   const queryClient = useQueryClient()
+  const { user: currentUser } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [createOpen, setCreateOpen] = useState(false)
+  const [editingUser, setEditingUser] = useState<User | null>(null)
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1
   const offset = (page - 1) * USERS_PAGE_SIZE
 
@@ -80,6 +86,10 @@ export function AdminUsersPage() {
     limit: USERS_PAGE_SIZE,
     offset,
   })
+
+  function refreshUsers() {
+    void queryClient.invalidateQueries({ queryKey: ["/api/v1/users"] })
+  }
 
   function updatePage(nextPage: number) {
     const next = new URLSearchParams(searchParams)
@@ -94,9 +104,14 @@ export function AdminUsersPage() {
   function handleUserCreated() {
     const currentTotal = usersQuery.data?.total ?? 0
     const targetPage = Math.floor(currentTotal / USERS_PAGE_SIZE) + 1
-    void queryClient.invalidateQueries({ queryKey: ["/api/v1/users"] })
+    refreshUsers()
     setCreateOpen(false)
     updatePage(targetPage)
+  }
+
+  function handleUserUpdated() {
+    refreshUsers()
+    setEditingUser(null)
   }
 
   function renderUsersBody() {
@@ -182,26 +197,62 @@ export function AdminUsersPage() {
                   <TableHead>E-mail</TableHead>
                   <TableHead>Rola</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Akcje</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="whitespace-normal break-all">
-                      {user.email}
-                    </TableCell>
-                    <TableCell>{getRoleLabel(user.role)}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          user.status === "active" ? "default" : "secondary"
-                        }
-                      >
-                        {USER_STATUS_LABELS[user.status]}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {items.map((user) => {
+                  const isSelf = currentUser?.id === user.id
+                  return (
+                    <TableRow key={user.id}>
+                      <TableCell className="whitespace-normal break-all">
+                        {user.email}
+                      </TableCell>
+                      <TableCell>{getRoleLabel(user.role)}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            user.status === "active" ? "default" : "secondary"
+                          }
+                        >
+                          {USER_STATUS_LABELS[user.status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {isSelf ? (
+                          <div className="flex flex-col items-end gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled
+                              aria-label={`Edytuj użytkownika ${user.email}`}
+                              aria-describedby={`own-account-hint-${user.id}`}
+                            >
+                              Edytuj
+                            </Button>
+                            <span
+                              id={`own-account-hint-${user.id}`}
+                              className="text-xs whitespace-nowrap text-muted-foreground"
+                            >
+                              Nie możesz edytować własnego konta
+                            </span>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            aria-label={`Edytuj użytkownika ${user.email}`}
+                            onClick={() => setEditingUser(user)}
+                          >
+                            Edytuj
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </CardContent>
@@ -269,6 +320,16 @@ export function AdminUsersPage() {
         onOpenChange={setCreateOpen}
         onCreated={handleUserCreated}
       />
+
+      {editingUser && (
+        <EditUserDialog
+          key={editingUser.id}
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onUpdated={handleUserUpdated}
+          onRefreshList={refreshUsers}
+        />
+      )}
     </section>
   )
 }
