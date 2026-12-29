@@ -10,9 +10,12 @@ import {
   INVALID_DEVICE_STATUS_ERROR,
   REGISTER_DEVICE_FORBIDDEN_ERROR,
   REGISTER_DEVICE_GENERIC_ERROR,
+  ROTATE_DEVICE_TOKEN_FORBIDDEN_ERROR,
+  ROTATE_DEVICE_TOKEN_GENERIC_ERROR,
   UPDATE_DEVICE_FORBIDDEN_ERROR,
   UPDATE_DEVICE_GENERIC_ERROR,
   mapCreateDeviceError,
+  mapRotateDeviceTokenError,
   mapUpdateDeviceError,
 } from "./device-errors"
 import { DEVICE_ID_INVALID_ERROR } from "./device-schema"
@@ -122,6 +125,27 @@ describe("mapUpdateDeviceError", () => {
     })
     expect(mapUpdateDeviceError(new Error("network"))).toEqual({
       form: UPDATE_DEVICE_GENERIC_ERROR,
+    })
+  })
+})
+
+describe("mapRotateDeviceTokenError", () => {
+  it("maps missing devices with a list refresh and forbidden errors", () => {
+    expect(mapRotateDeviceTokenError(problem(404))).toEqual({
+      form: DEVICE_NOT_FOUND_ERROR,
+      refreshList: true,
+    })
+    expect(mapRotateDeviceTokenError(problem(403))).toEqual({
+      form: ROTATE_DEVICE_TOKEN_FORBIDDEN_ERROR,
+    })
+  })
+
+  it("maps validation and unexpected errors", () => {
+    expect(mapRotateDeviceTokenError(problem(422))).toEqual({
+      form: INVALID_DEVICE_FORM_ERROR,
+    })
+    expect(mapRotateDeviceTokenError(new Error("network"))).toEqual({
+      form: ROTATE_DEVICE_TOKEN_GENERIC_ERROR,
     })
   })
 })

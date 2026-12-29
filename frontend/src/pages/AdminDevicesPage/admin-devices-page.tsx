@@ -39,6 +39,7 @@ import { DeviceStatusDialog } from "./device-status-dialog"
 import { DeviceTokenDialog } from "./device-token-dialog"
 import { EditDeviceDialog } from "./edit-device-dialog"
 import { RegisterDeviceDialog } from "./register-device-dialog"
+import { RotateDeviceTokenDialog } from "./rotate-device-token-dialog"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 
@@ -93,6 +94,7 @@ export function AdminDevicesPage() {
     device: Device
     target: DeviceStatus
   } | null>(null)
+  const [rotatingDevice, setRotatingDevice] = useState<Device | null>(null)
   const [issuedToken, setIssuedToken] = useState<{
     deviceId: string
     token: string
@@ -137,6 +139,11 @@ export function AdminDevicesPage() {
   function handleDeviceStatusUpdated() {
     refreshDevices()
     setStatusChange(null)
+  }
+
+  function handleDeviceRotated(device: DeviceWithToken) {
+    setRotatingDevice(null)
+    setIssuedToken({ deviceId: device.device_id, token: device.token })
   }
 
   function renderDevicesBody() {
@@ -288,6 +295,15 @@ export function AdminDevicesPage() {
                             Przywróć
                           </Button>
                         )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          aria-label={`Nowy token urządzenia ${device.device_id}`}
+                          onClick={() => setRotatingDevice(device)}
+                        >
+                          Nowy token
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -376,6 +392,16 @@ export function AdminDevicesPage() {
           targetStatus={statusChange.target}
           onClose={() => setStatusChange(null)}
           onUpdated={handleDeviceStatusUpdated}
+          onRefreshList={refreshDevices}
+        />
+      )}
+
+      {rotatingDevice && (
+        <RotateDeviceTokenDialog
+          key={rotatingDevice.id}
+          device={rotatingDevice}
+          onClose={() => setRotatingDevice(null)}
+          onRotated={handleDeviceRotated}
           onRefreshList={refreshDevices}
         />
       )}
