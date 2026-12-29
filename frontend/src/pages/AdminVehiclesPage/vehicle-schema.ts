@@ -1,5 +1,12 @@
 import { z } from "zod"
 
+import type { VehicleStatus } from "@/api/generated/model"
+
+export const VEHICLE_STATUSES = [
+  "active",
+  "inactive",
+] as const satisfies readonly VehicleStatus[]
+
 export const MIN_VEHICLE_YEAR = 1886
 export const MAX_VEHICLE_YEAR = new Date().getFullYear() + 1
 export const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/
@@ -12,14 +19,9 @@ export const MODEL_REQUIRED_ERROR = "Podaj model."
 export const YEAR_REQUIRED_ERROR = "Podaj rok produkcji."
 export const YEAR_INTEGER_ERROR = "Rok produkcji musi być liczbą całkowitą."
 export const YEAR_RANGE_ERROR = `Rok produkcji musi mieścić się w zakresie ${MIN_VEHICLE_YEAR}–${MAX_VEHICLE_YEAR}.`
+export const INVALID_VEHICLE_STATUS_ERROR = "Wybierz poprawny status."
 
-export const createVehicleSchema = z.object({
-  vin: z
-    .string()
-    .trim()
-    .min(1, VIN_REQUIRED_ERROR)
-    .transform((value) => value.toUpperCase())
-    .pipe(z.string().regex(VIN_PATTERN, VIN_INVALID_ERROR)),
+const vehicleDetailsShape = {
   make: z.string().trim().min(1, MAKE_REQUIRED_ERROR),
   model: z.string().trim().min(1, MODEL_REQUIRED_ERROR),
   year: z
@@ -31,6 +33,22 @@ export const createVehicleSchema = z.object({
       const year = Number(value)
       return year >= MIN_VEHICLE_YEAR && year <= MAX_VEHICLE_YEAR
     }, YEAR_RANGE_ERROR),
+}
+
+export const createVehicleSchema = z.object({
+  vin: z
+    .string()
+    .trim()
+    .min(1, VIN_REQUIRED_ERROR)
+    .transform((value) => value.toUpperCase())
+    .pipe(z.string().regex(VIN_PATTERN, VIN_INVALID_ERROR)),
+  ...vehicleDetailsShape,
+})
+
+export const editVehicleSchema = z.object({
+  ...vehicleDetailsShape,
+  status: z.enum(VEHICLE_STATUSES, INVALID_VEHICLE_STATUS_ERROR),
 })
 
 export type CreateVehicleFormValues = z.input<typeof createVehicleSchema>
+export type EditVehicleFormValues = z.input<typeof editVehicleSchema>

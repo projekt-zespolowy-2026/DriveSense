@@ -31,6 +31,7 @@ import {
 } from "@/lib/vehicle-format"
 
 import { CreateVehicleDialog } from "./create-vehicle-dialog"
+import { EditVehicleDialog } from "./edit-vehicle-dialog"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 
@@ -69,13 +70,14 @@ function AdminVehiclesSkeleton() {
             <div
               key={index}
               aria-hidden="true"
-              className="grid grid-cols-2 gap-4 sm:grid-cols-[2fr_2fr_1fr_2fr_1fr]"
+              className="grid grid-cols-2 gap-4 sm:grid-cols-[2fr_2fr_1fr_2fr_1fr_auto]"
             >
               <Skeleton className="h-5 w-40 max-w-full" />
               <Skeleton className="h-5 w-32 max-w-full" />
               <Skeleton className="h-5 w-12" />
               <Skeleton className="h-5 w-36 max-w-full" />
               <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-5 w-16" />
             </div>
           ))}
         </div>
@@ -88,6 +90,7 @@ export function AdminVehiclesPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [createOpen, setCreateOpen] = useState(false)
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null)
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1
   const offset = (page - 1) * VEHICLES_PAGE_SIZE
 
@@ -117,6 +120,11 @@ export function AdminVehiclesPage() {
     refreshVehicles()
     setCreateOpen(false)
     updatePage(targetPage)
+  }
+
+  function handleVehicleUpdated() {
+    refreshVehicles()
+    setEditingVehicle(null)
   }
 
   function renderVehiclesBody() {
@@ -205,6 +213,7 @@ export function AdminVehiclesPage() {
                   <TableHead>Rok</TableHead>
                   <TableHead>Właściciel</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Akcje</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -226,6 +235,17 @@ export function AdminVehiclesPage() {
                       >
                         {VEHICLE_STATUS_LABELS[vehicle.status]}
                       </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        aria-label={`Edytuj pojazd ${vehicle.vin}`}
+                        onClick={() => setEditingVehicle(vehicle)}
+                      >
+                        Edytuj
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -296,6 +316,16 @@ export function AdminVehiclesPage() {
         onOpenChange={setCreateOpen}
         onCreated={handleVehicleCreated}
       />
+
+      {editingVehicle && (
+        <EditVehicleDialog
+          key={editingVehicle.id}
+          vehicle={editingVehicle}
+          onClose={() => setEditingVehicle(null)}
+          onUpdated={handleVehicleUpdated}
+          onRefreshList={refreshVehicles}
+        />
+      )}
     </section>
   )
 }

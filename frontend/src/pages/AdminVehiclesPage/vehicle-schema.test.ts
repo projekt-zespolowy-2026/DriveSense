@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   createVehicleSchema,
+  editVehicleSchema,
+  INVALID_VEHICLE_STATUS_ERROR,
   MAKE_REQUIRED_ERROR,
   MAX_VEHICLE_YEAR,
   MIN_VEHICLE_YEAR,
@@ -80,6 +82,35 @@ describe("createVehicleSchema", () => {
     expect(missingModel.success).toBe(false)
     if (!missingModel.success) {
       expect(missingModel.error.issues[0]?.message).toBe(MODEL_REQUIRED_ERROR)
+    }
+  })
+
+  it("validates editable vehicle details and status", () => {
+    expect(
+      editVehicleSchema.parse({
+        make: " Skoda ",
+        model: " Octavia ",
+        year: " 2021 ",
+        status: "inactive",
+      }),
+    ).toEqual({
+      make: "Skoda",
+      model: "Octavia",
+      year: "2021",
+      status: "inactive",
+    })
+
+    const invalidStatus = editVehicleSchema.safeParse({
+      make: "Skoda",
+      model: "Octavia",
+      year: "2021",
+      status: "broken",
+    })
+    expect(invalidStatus.success).toBe(false)
+    if (!invalidStatus.success) {
+      expect(invalidStatus.error.issues[0]?.message).toBe(
+        INVALID_VEHICLE_STATUS_ERROR,
+      )
     }
   })
 
