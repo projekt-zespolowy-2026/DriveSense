@@ -1,10 +1,28 @@
-import type { Trip, Vehicle, VehicleStatus } from "@/api/generated/model"
+import type {
+  Trip,
+  User,
+  Vehicle,
+  VehicleStatus,
+} from "@/api/generated/model"
 
 export const VEHICLES_LIMIT = 200
+export const VEHICLES_PAGE_SIZE = 20
 
 export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
   active: "Aktywny",
   inactive: "Nieaktywny",
+}
+
+export function formatVehicleOwner(
+  ownerId: number | null,
+  users?: readonly User[],
+): string {
+  if (ownerId === null) {
+    return "Nieprzypisany"
+  }
+
+  const owner = users?.find((user) => user.id === ownerId)
+  return owner ? owner.email : `Użytkownik #${ownerId}`
 }
 
 export function formatVehicleLabel(vehicle: Vehicle): string {
