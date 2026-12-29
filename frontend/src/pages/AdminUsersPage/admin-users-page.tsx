@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { useListUsers } from "@/api/generated"
@@ -22,6 +24,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { USER_STATUS_LABELS, USERS_PAGE_SIZE } from "@/lib/user-format"
+
+import { CreateUserDialog } from "./create-user-dialog"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 
@@ -66,7 +70,9 @@ function AdminUsersSkeleton() {
 }
 
 export function AdminUsersPage() {
+  const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [createOpen, setCreateOpen] = useState(false)
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1
   const offset = (page - 1) * USERS_PAGE_SIZE
 
@@ -83,6 +89,14 @@ export function AdminUsersPage() {
       next.set("page", String(nextPage))
     }
     setSearchParams(next)
+  }
+
+  function handleUserCreated() {
+    const currentTotal = usersQuery.data?.total ?? 0
+    const targetPage = Math.floor(currentTotal / USERS_PAGE_SIZE) + 1
+    void queryClient.invalidateQueries({ queryKey: ["/api/v1/users"] })
+    setCreateOpen(false)
+    updatePage(targetPage)
   }
 
   function renderUsersBody() {
@@ -228,17 +242,33 @@ export function AdminUsersPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="font-heading text-2xl font-semibold tracking-wider uppercase">
-          Użytkownicy
-        </h1>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          Przeglądaj konta użytkowników, twórz nowe konta oraz zarządzaj rolami
-          i statusami.
-        </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-2xl font-semibold tracking-wider uppercase">
+            Użytkownicy
+          </h1>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            Przeglądaj konta użytkowników, twórz nowe konta oraz zarządzaj
+            rolami i statusami.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          className="w-fit"
+          onClick={() => setCreateOpen(true)}
+        >
+          Dodaj użytkownika
+        </Button>
       </header>
 
       {renderUsersBody()}
+
+      <CreateUserDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={handleUserCreated}
+      />
     </section>
   )
 }

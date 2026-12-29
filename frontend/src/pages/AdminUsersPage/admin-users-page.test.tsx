@@ -10,6 +10,7 @@ import {
   testAdminUser,
   testMechanicUser,
   testUser,
+  validationResponse,
 } from "@/test/mocks/handlers"
 import { server } from "@/test/mocks/server"
 import { renderWithRouter } from "@/test/render"
@@ -226,5 +227,440 @@ describe("AdminUsersPage list", () => {
       await screen.findByText(testMechanicUser.email),
     ).toBeInTheDocument()
     expect(calls).toBe(2)
+  })
+})
+
+type Deferred<T> = {
+  promise: Promise<T>
+  resolve: (value: T) => void
+}
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
+
+describe("AdminUsersPage create", () => {
+  it("opens the create dialog, validates fields client-side and resets on cancel", async () => {
+    const user = userEvent.setup()
+    let postCalls = 0
+    server.use(
+      http.get(apiUrl("/users"), () =>
+        HttpResponse.json({
+          items: [testAdminUser],
+          total: 1,
+          limit: 20,
+          offset: 0,
+        } satisfies UserList),
+      ),
+      http.post(apiUrl("/users"), () => {
+        postCalls += 1
+        return problemResponse(500)
+      }),
+    )
+    renderPage()
+    await screen.findByText(testAdminUser.email)
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    let dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    expect(within(dialog).getByLabelText("Rola")).toHaveValue("driver")
+    expect(
+      within(dialog).getByText(
+        "Co najmniej 12 znaków, maksymalnie 128 znaków.",
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+    expect(
+      within(dialog).getByText("Podaj adres e-mail."),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText("Podaj hasło.")).toBeInTheDocument()
+    expect(postCalls).toBe(0)
+
+    await user.type(within(dialog).getByLabelText("E-mail"), "bad-email")
+    await user.type(within(dialog).getByLabelText("Hasło"), "short")
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+    expect(
+      within(dialog).getByText("Nieprawidłowy adres e-mail."),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText("Hasło musi mieć co najmniej 12 znaków."),
+    ).toBeInTheDocument()
+    expect(postCalls).toBe(0)
+
+    await user.type(within(dialog).getByLabelText("E-mail"), "-fixed")
+    expect(
+      screen.queryByText("Nieprawidłowy adres e-mail."),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole("button", { name: "Anuluj" }))
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    expect(within(dialog).getByLabelText("E-mail")).toHaveValue("")
+    expect(within(dialog).getByLabelText("Hasło")).toHaveValue("")
+    expect(within(dialog).getByLabelText("Rola")).toHaveValue("driver")
+  })
+
+  it("submits valid data, shows a toast, closes and refreshes the list", async () => {
+    const user = userEvent.setup()
+    const users = [testAdminUser]
+    let receivedBody: unknown
+    server.use(
+      http.get(apiUrl("/users"), () =>
+        HttpResponse.json({
+          items: users,
+          total: users.length,
+          limit: 20,
+          offset: 0,
+        } satisfies UserList),
+      ),
+      http.post(apiUrl("/users"), async ({ request }) => {
+        receivedBody = await request.json()
+        const created = makeUser(42, {
+          email: "new.user@example.com",
+          role: "mechanic",
+        })
+        users.push(created)
+        return HttpResponse.json(created, { status: 201 })
+      }),
+    )
+    renderPage()
+    await screen.findByText(testAdminUser.email)
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    const dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    await user.type(
+      within(dialog).getByLabelText("E-mail"),
+      "  new.user@example.com ",
+    )
+    await user.type(
+      within(dialog).getByLabelText("Hasło"),
+      "correct-horse-battery",
+    )
+    await user.selectOptions(
+      within(dialog).getByLabelText("Rola"),
+      "mechanic",
+    )
+    expect(within(dialog).getByLabelText("Hasło")).toHaveAttribute(
+      "type",
+      "password",
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+
+    expect(await screen.findByText("Użytkownik utworzony")).toBeInTheDocument()
+    expect(
+      screen.getByText("Konto new.user@example.com zostało utworzone."),
+    ).toBeInTheDocument()
+    expect(receivedBody).toEqual({
+      email: "new.user@example.com",
+      password: "correct-horse-battery",
+      role: "mechanic",
+    })
+    expect(await screen.findByText("new.user@example.com")).toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Dodaj użytkownika" }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it("moves to the page containing the new user after creation", async () => {
+    const user = userEvent.setup()
+    const users = Array.from({ length: 20 }, (_, index) =>
+      makeUser(index + 1),
+    )
+    server.use(
+      http.get(apiUrl("/users"), ({ request }) => {
+        const url = new URL(request.url)
+        const offset = Number(url.searchParams.get("offset") ?? 0)
+        return HttpResponse.json({
+          items: users.slice(offset, offset + 20),
+          total: users.length,
+          limit: 20,
+          offset,
+        } satisfies UserList)
+      }),
+      http.post(apiUrl("/users"), async ({ request }) => {
+        const body = (await request.json()) as {
+          email: string
+          role: User["role"]
+        }
+        const created = makeUser(21, {
+          email: body.email,
+          role: body.role,
+        })
+        users.push(created)
+        return HttpResponse.json(created, { status: 201 })
+      }),
+    )
+    const { router } = renderPage()
+    await screen.findByText("user1@example.com")
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    const dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    await user.type(
+      within(dialog).getByLabelText("E-mail"),
+      "user21@example.com",
+    )
+    await user.type(
+      within(dialog).getByLabelText("Hasło"),
+      "correct-horse-battery",
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+
+    expect(await screen.findByText("user21@example.com")).toBeInTheDocument()
+    expect(router.state.location.search).toBe("?page=2")
+    expect(screen.getByText("Strona 2 z 2")).toBeInTheDocument()
+  })
+
+  it("maps a duplicate email conflict to the email field and keeps input", async () => {
+    const user = userEvent.setup()
+    let postCalls = 0
+    server.use(
+      http.get(apiUrl("/users"), () =>
+        HttpResponse.json({
+          items: [testAdminUser],
+          total: 1,
+          limit: 20,
+          offset: 0,
+        } satisfies UserList),
+      ),
+      http.post(apiUrl("/users"), () => {
+        postCalls += 1
+        return problemResponse(409, "Conflict")
+      }),
+    )
+    renderPage()
+    await screen.findByText(testAdminUser.email)
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    const dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    const emailInput = within(dialog).getByLabelText("E-mail")
+    await user.type(emailInput, "admin@example.com")
+    await user.type(
+      within(dialog).getByLabelText("Hasło"),
+      "correct-horse-battery",
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+
+    expect(
+      await within(dialog).findByText(
+        "Istnieje już użytkownik z tym adresem e-mail.",
+      ),
+    ).toBeInTheDocument()
+    expect(emailInput).toHaveValue("admin@example.com")
+    expect(emailInput).toHaveAttribute("aria-invalid", "true")
+    expect(postCalls).toBe(1)
+
+    await user.type(emailInput, "x")
+    expect(
+      screen.queryByText("Istnieje już użytkownik z tym adresem e-mail."),
+    ).not.toBeInTheDocument()
+  })
+
+  it("maps server validation errors to fields and keeps the dialog open", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get(apiUrl("/users"), () =>
+        HttpResponse.json({
+          items: [testAdminUser],
+          total: 1,
+          limit: 20,
+          offset: 0,
+        } satisfies UserList),
+      ),
+      http.post(apiUrl("/users"), () =>
+        validationResponse([
+          {
+            field: "email",
+            code: "value_error",
+            message: "Invalid email address.",
+          },
+          {
+            field: "password",
+            code: "string_too_short",
+            message: "String should have at least 12 characters",
+          },
+          {
+            field: "role",
+            code: "literal_error",
+            message: "Input should be 'driver', 'mechanic' or 'admin'",
+          },
+        ]),
+      ),
+    )
+    renderPage()
+    await screen.findByText(testAdminUser.email)
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    const dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    await user.type(
+      within(dialog).getByLabelText("E-mail"),
+      "valid@example.com",
+    )
+    await user.type(
+      within(dialog).getByLabelText("Hasło"),
+      "correct-horse-battery",
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+
+    expect(
+      await within(dialog).findByText("Nieprawidłowy adres e-mail."),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText("Hasło musi mieć od 12 do 128 znaków."),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText("Wybierz poprawną rolę."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+
+  it("shows a form alert for unexpected errors and preserves input", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get(apiUrl("/users"), () =>
+        HttpResponse.json({
+          items: [testAdminUser],
+          total: 1,
+          limit: 20,
+          offset: 0,
+        } satisfies UserList),
+      ),
+      http.post(apiUrl("/users"), () => problemResponse(500)),
+    )
+    renderPage()
+    await screen.findByText(testAdminUser.email)
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    const dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    await user.type(
+      within(dialog).getByLabelText("E-mail"),
+      "valid@example.com",
+    )
+    await user.type(
+      within(dialog).getByLabelText("Hasło"),
+      "correct-horse-battery",
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+
+    expect(
+      await within(dialog).findByText("Nie udało się utworzyć użytkownika", {
+        selector: "[data-slot='alert-title']",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(
+        "Nie udało się utworzyć użytkownika. Spróbuj ponownie.",
+      ),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByLabelText("E-mail")).toHaveValue(
+      "valid@example.com",
+    )
+    expect(within(dialog).getByLabelText("Hasło")).toHaveValue(
+      "correct-horse-battery",
+    )
+  })
+
+  it("disables form controls while the create request is pending", async () => {
+    const user = userEvent.setup()
+    const pending = deferred<Response>()
+    server.use(
+      http.get(apiUrl("/users"), () =>
+        HttpResponse.json({
+          items: [testAdminUser],
+          total: 1,
+          limit: 20,
+          offset: 0,
+        } satisfies UserList),
+      ),
+      http.post(apiUrl("/users"), () => pending.promise),
+    )
+    renderPage()
+    await screen.findByText(testAdminUser.email)
+
+    await user.click(
+      screen.getByRole("button", { name: "Dodaj użytkownika" }),
+    )
+    const dialog = await screen.findByRole("dialog", {
+      name: "Dodaj użytkownika",
+    })
+    await user.type(
+      within(dialog).getByLabelText("E-mail"),
+      "pending@example.com",
+    )
+    await user.type(
+      within(dialog).getByLabelText("Hasło"),
+      "correct-horse-battery",
+    )
+    await user.click(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    )
+
+    expect(
+      within(dialog).getByRole("button", { name: "Utwórz użytkownika" }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole("button", { name: "Anuluj" }),
+    ).toBeDisabled()
+    expect(within(dialog).getByLabelText("E-mail")).toBeDisabled()
+
+    pending.resolve(
+      HttpResponse.json(
+        makeUser(43, { email: "pending@example.com" }),
+        { status: 201 },
+      ),
+    )
+
+    expect(await screen.findByText("Użytkownik utworzony")).toBeInTheDocument()
   })
 })
