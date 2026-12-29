@@ -5,6 +5,7 @@ import type {
   FieldError,
   Problem,
   User,
+  Vehicle,
 } from "../../api/generated/model"
 
 export const TEST_API_BASE_URL = "http://localhost:3000/api/v1"
@@ -38,6 +39,16 @@ export const testUsersByRole = {
   mechanic: testMechanicUser,
   admin: testAdminUser,
 } as const satisfies Record<User["role"], User>
+
+export const testVehicle: Vehicle = {
+  id: 7,
+  vin: "WAUZZZ8V0JA123456",
+  make: "Skoda",
+  model: "Octavia",
+  year: 2021,
+  owner_id: testUser.id,
+  status: "active",
+}
 
 export const testAccessTokenResponse: AccessTokenResponse = {
   access_token: "test-access-token",
@@ -118,6 +129,14 @@ export const handlers = [
     () => new HttpResponse(null, { status: 204 }),
   ),
   http.get(`${TEST_API_BASE_URL}/users/me`, () => HttpResponse.json(testUser)),
+  http.get(`${TEST_API_BASE_URL}/users`, () =>
+    HttpResponse.json({
+      items: [],
+      total: 0,
+      limit: 200,
+      offset: 0,
+    }),
+  ),
   http.get(`${TEST_API_BASE_URL}/vehicles`, () =>
     HttpResponse.json({
       items: [],

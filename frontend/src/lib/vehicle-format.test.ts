@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest"
 
-import type { Vehicle } from "@/api/generated/model"
+import type { User, Vehicle } from "@/api/generated/model"
 
-import { formatTripVehicleLabel, formatVehicleLabel } from "./vehicle-format"
+import {
+  formatTripVehicleLabel,
+  formatVehicleLabel,
+  formatVehicleOwner,
+} from "./vehicle-format"
+
+const users: User[] = [
+  {
+    id: 17,
+    email: "jan.kowalski@example.com",
+    role: "driver",
+    status: "active",
+    created_at: "2026-11-01T09:00:00Z",
+  },
+]
 
 function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
   return {
@@ -38,6 +52,18 @@ describe("formatVehicleLabel", () => {
     expect(
       formatVehicleLabel(makeVehicle({ make: "", model: "", vin: "" })),
     ).toBe("Pojazd #7")
+  })
+})
+
+describe("formatVehicleOwner", () => {
+  it("returns the owner email when found", () => {
+    expect(formatVehicleOwner(17, users)).toBe("jan.kowalski@example.com")
+  })
+
+  it("falls back to the id, or unassigned when null", () => {
+    expect(formatVehicleOwner(99, users)).toBe("Użytkownik #99")
+    expect(formatVehicleOwner(17)).toBe("Użytkownik #17")
+    expect(formatVehicleOwner(null, users)).toBe("Nieprzypisany")
   })
 })
 

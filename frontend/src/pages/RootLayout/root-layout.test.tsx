@@ -127,6 +127,7 @@ const roleCases: ReadonlyArray<{
     navItems: [
       { label: "Panel administratora", href: "/admin" },
       { label: "Użytkownicy", href: "/admin/users" },
+      { label: "Pojazdy", href: "/admin/vehicles" },
     ],
     user: testAdminUser,
   },

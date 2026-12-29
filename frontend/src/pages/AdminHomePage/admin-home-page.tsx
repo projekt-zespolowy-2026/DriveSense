@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
-const SECTIONS = ["Pojazdy", "Urządzenia", "Tokeny urządzeń", "Przypisania"]
+const SECTIONS = ["Urządzenia", "Tokeny urządzeń", "Przypisania"]
 
 export function AdminHomePage() {
   return (
@@ -52,6 +52,22 @@ export function AdminHomePage() {
               )}
             >
               Zarządzaj użytkownikami
+            </Link>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Pojazdy</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link
+              to="/admin/vehicles"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "w-fit",
+              )}
+            >
+              Zarządzaj pojazdami
             </Link>
           </CardContent>
         </Card>

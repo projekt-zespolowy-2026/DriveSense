@@ -75,6 +75,7 @@ describe("protected routes and role routing", () => {
     ["/mechanic/import", "/mechanic/import", "Mechanik"],
     ["/admin?section=users#list", "/admin?section=users#list", "Administrator"],
     ["/admin/users", "/admin/users", "Użytkownicy"],
+    ["/admin/vehicles", "/admin/vehicles", "Pojazdy"],
     ["/admin/import", "/admin/import", "Administrator"],
     ["/admin/trips/11", "/admin/trips/11", "Administrator"],
   ])(
@@ -313,6 +314,71 @@ describe("protected routes and role routing", () => {
     expect(
       within(nav).getByRole("link", { name: "Panel administratora" }),
     ).not.toHaveAttribute("aria-current")
+  })
+
+  it("allows an authenticated admin on the vehicles route with active navigation", async () => {
+    mockAuthenticatedAs(testAdminUser)
+    server.use(
+      http.get(apiUrl("/vehicles"), () =>
+        HttpResponse.json({
+          items: [],
+          total: 0,
+          limit: 20,
+          offset: 0,
+        }),
+      ),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/admin/vehicles"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Pojazdy" }),
+    ).toBeInTheDocument()
+    expect(await screen.findByText("Brak pojazdów")).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/admin/vehicles")
+
+    const nav = screen.getByRole("navigation", {
+      name: "Nawigacja główna",
+    })
+    expect(
+      within(nav).getByRole("link", { name: "Pojazdy" }),
+    ).toHaveAttribute("aria-current", "page")
+    expect(
+      within(nav).getByRole("link", { name: "Użytkownicy" }),
+    ).not.toHaveAttribute("aria-current")
+  })
+
+  it("links the admin dashboard to vehicles and opens them", async () => {
+    const user = userEvent.setup()
+    mockAuthenticatedAs(testAdminUser)
+    server.use(
+      http.get(apiUrl("/vehicles"), () =>
+        HttpResponse.json({
+          items: [],
+          total: 0,
+          limit: 20,
+          offset: 0,
+        }),
+      ),
+    )
+    const { router } = renderWithRouter(routes, {
+      initialEntries: ["/admin"],
+      withAuth: true,
+    })
+
+    expect(
+      await screen.findByRole("heading", { name: "Administrator" }),
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole("link", { name: "Zarządzaj pojazdami" }),
+    )
+
+    expect(
+      await screen.findByRole("heading", { name: "Pojazdy" }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/admin/vehicles")
   })
 
   it("allows an authenticated admin on the importer route", async () => {
