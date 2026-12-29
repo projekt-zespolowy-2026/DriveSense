@@ -1,0 +1,257 @@
+import { useSearchParams } from "react-router"
+
+import { useListDevices } from "@/api/generated"
+import { useAllVehicles } from "@/api/lookups"
+import { RetryableAlert } from "@/components/RetryableAlert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  DEVICE_STATUS_LABELS,
+  DEVICES_PAGE_SIZE,
+  formatDeviceLastSeen,
+  formatDeviceVehicle,
+} from "@/lib/device-format"
+
+const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
+
+function parsePositiveInteger(value: string | null): number | undefined {
+  if (!value || !POSITIVE_INTEGER_PATTERN.test(value)) {
+    return undefined
+  }
+
+  const parsed = Number(value)
+  if (!Number.isSafeInteger(parsed)) {
+    return undefined
+  }
+
+  return parsed
+}
+
+function AdminDevicesSkeleton() {
+  return (
+    <Card>
+      <CardContent>
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-4"
+        >
+          <span className="sr-only">Wczytywanie listy urządzeń…</span>
+          {Array.from({ length: 5 }, (_, index) => (
+            <div
+              key={index}
+              aria-hidden="true"
+              className="grid grid-cols-2 gap-4 sm:grid-cols-[2fr_2fr_1fr_2fr]"
+            >
+              <Skeleton className="h-5 w-32 max-w-full" />
+              <Skeleton className="h-5 w-44 max-w-full" />
+              <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-5 w-36 max-w-full" />
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function AdminDevicesPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const page = parsePositiveInteger(searchParams.get("page")) ?? 1
+  const offset = (page - 1) * DEVICES_PAGE_SIZE
+
+  const devicesQuery = useListDevices({
+    limit: DEVICES_PAGE_SIZE,
+    offset,
+  })
+  const vehiclesQuery = useAllVehicles()
+
+  function updatePage(nextPage: number) {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) {
+      next.delete("page")
+    } else {
+      next.set("page", String(nextPage))
+    }
+    setSearchParams(next)
+  }
+
+  function renderDevicesBody() {
+    if (devicesQuery.isPending) {
+      return <AdminDevicesSkeleton />
+    }
+
+    if (devicesQuery.isError) {
+      return (
+        <RetryableAlert
+          title="Nie udało się wczytać urządzeń"
+          description="Wystąpił problem z pobraniem listy urządzeń. Spróbuj ponownie."
+          isFetching={devicesQuery.isFetching}
+          onRetry={() => {
+            void devicesQuery.refetch()
+          }}
+        />
+      )
+    }
+
+    const data = devicesQuery.data
+    const items = data?.items ?? []
+    const total = data?.total ?? 0
+    const limit = data && data.limit > 0 ? data.limit : DEVICES_PAGE_SIZE
+    const responseOffset = Math.max(0, data?.offset ?? offset)
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    const currentPage = Math.floor(responseOffset / limit) + 1
+    const isOutOfRange =
+      items.length === 0 && total > 0 && responseOffset >= total
+
+    if (items.length === 0) {
+      if (isOutOfRange) {
+        const availablePages = totalPages === 1 ? "1" : `1–${totalPages}`
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle>Brak urządzeń na tej stronie</CardTitle>
+              <CardDescription>
+                Strona {page} wykracza poza dostępny zakres (dostępne strony:{" "}
+                {availablePages}).
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => updatePage(1)}
+              >
+                Przejdź do pierwszej strony
+              </Button>
+            </CardContent>
+          </Card>
+        )
+      }
+
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle>Brak urządzeń</CardTitle>
+            <CardDescription>
+              Nie znaleziono żadnych urządzeń do wyświetlenia.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )
+    }
+
+    const vehicles = vehiclesQuery.data
+    const rangeStart = responseOffset + 1
+    const rangeEnd = responseOffset + items.length
+    const hasPrevious = responseOffset > 0
+    const hasNext = responseOffset + limit < total
+
+    return (
+      <>
+        <Card>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Identyfikator</TableHead>
+                  <TableHead>Pojazd</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Ostatnio widziane</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((device) => (
+                  <TableRow key={device.id}>
+                    <TableCell className="font-mono whitespace-nowrap">
+                      {device.device_id}
+                    </TableCell>
+                    <TableCell className="whitespace-normal break-all">
+                      {formatDeviceVehicle(device.vehicle_id, vehicles)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          device.status === "active" ? "default" : "secondary"
+                        }
+                      >
+                        {DEVICE_STATUS_LABELS[device.status]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatDeviceLastSeen(device.last_seen_at)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:gap-4">
+            <span>
+              Wyświetlane {rangeStart}–{rangeEnd} z {total}
+            </span>
+            <span>
+              Strona {currentPage} z {totalPages}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!hasPrevious}
+              onClick={() => updatePage(currentPage - 1)}
+            >
+              Poprzednia
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!hasNext}
+              onClick={() => updatePage(currentPage + 1)}
+            >
+              Następna
+            </Button>
+          </div>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-2xl font-semibold tracking-wider uppercase">
+            Urządzenia
+          </h1>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            Przeglądaj urządzenia, ich przypisanie do pojazdów oraz status.
+          </p>
+        </div>
+      </header>
+
+      {renderDevicesBody()}
+    </section>
+  )
+}

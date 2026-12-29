@@ -4,6 +4,7 @@ import { RedirectIfAuthenticated } from "./auth/RedirectIfAuthenticated"
 import { RequireAuth } from "./auth/RequireAuth"
 import { RequireRole } from "./auth/RequireRole"
 import { RoleHomeRedirect } from "./auth/RoleHomeRedirect"
+import { AdminDevicesPage } from "./pages/AdminDevicesPage"
 import { AdminHomePage } from "./pages/AdminHomePage"
 import { AdminUsersPage } from "./pages/AdminUsersPage"
 import { AdminVehiclesPage } from "./pages/AdminVehiclesPage"
@@ -78,6 +79,7 @@ export const routes: RouteObject[] = [
           { index: true, Component: AdminHomePage },
           { path: "users", Component: AdminUsersPage },
           { path: "vehicles", Component: AdminVehiclesPage },
+          { path: "devices", Component: AdminDevicesPage },
           { path: "import", element: <TripImportPage role="admin" /> },
           {
             path: "trips/:tripId",

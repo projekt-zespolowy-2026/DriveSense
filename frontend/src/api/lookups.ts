@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { listUsers } from "@/api/generated"
-import type { User } from "@/api/generated/model"
+import { listUsers, listVehicles } from "@/api/generated"
+import type { User, Vehicle } from "@/api/generated/model"
 
 const LOOKUP_PAGE_LIMIT = 200
 
@@ -23,5 +23,26 @@ export function useAllUsers() {
   return useQuery({
     queryKey: ["/api/v1/users", "all"],
     queryFn: fetchAllUsers,
+  })
+}
+
+async function fetchAllVehicles(): Promise<Vehicle[]> {
+  const vehicles: Vehicle[] = []
+  let offset = 0
+
+  for (;;) {
+    const page = await listVehicles({ limit: LOOKUP_PAGE_LIMIT, offset })
+    vehicles.push(...page.items)
+    offset += page.items.length
+    if (page.items.length === 0 || offset >= page.total) {
+      return vehicles
+    }
+  }
+}
+
+export function useAllVehicles() {
+  return useQuery({
+    queryKey: ["/api/v1/vehicles", "all"],
+    queryFn: fetchAllVehicles,
   })
 }

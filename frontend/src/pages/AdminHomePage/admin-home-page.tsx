@@ -1,6 +1,5 @@
 import { Link } from "react-router"
 
-import { PlaceholderSection } from "@/components/PlaceholderSection"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -9,8 +8,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-
-const SECTIONS = ["Urządzenia", "Tokeny urządzeń", "Przypisania"]
 
 export function AdminHomePage() {
   return (
@@ -71,9 +68,22 @@ export function AdminHomePage() {
             </Link>
           </CardContent>
         </Card>
-        {SECTIONS.map((title) => (
-          <PlaceholderSection key={title} title={title} />
-        ))}
+        <Card>
+          <CardHeader>
+            <CardTitle>Urządzenia</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link
+              to="/admin/devices"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "w-fit",
+              )}
+            >
+              Zarządzaj urządzeniami
+            </Link>
+          </CardContent>
+        </Card>
       </div>
     </>
   )

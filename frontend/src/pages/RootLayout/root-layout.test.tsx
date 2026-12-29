@@ -128,6 +128,7 @@ const roleCases: ReadonlyArray<{
       { label: "Panel administratora", href: "/admin" },
       { label: "Użytkownicy", href: "/admin/users" },
       { label: "Pojazdy", href: "/admin/vehicles" },
+      { label: "Urządzenia", href: "/admin/devices" },
     ],
     user: testAdminUser,
   },

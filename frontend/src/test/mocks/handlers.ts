@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw"
 
 import type {
   AccessTokenResponse,
+  Device,
   FieldError,
   Problem,
   User,
@@ -48,6 +49,14 @@ export const testVehicle: Vehicle = {
   year: 2021,
   owner_id: testUser.id,
   status: "active",
+}
+
+export const testDevice: Device = {
+  id: 1,
+  device_id: "ESP32",
+  vehicle_id: testVehicle.id,
+  status: "active",
+  last_seen_at: "2026-11-01T11:06:41Z",
 }
 
 export const testAccessTokenResponse: AccessTokenResponse = {
@@ -142,6 +151,14 @@ export const handlers = [
       items: [],
       total: 0,
       limit: 200,
+      offset: 0,
+    }),
+  ),
+  http.get(`${TEST_API_BASE_URL}/devices`, () =>
+    HttpResponse.json({
+      items: [],
+      total: 0,
+      limit: 20,
       offset: 0,
     }),
   ),

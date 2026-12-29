@@ -56,6 +56,10 @@ export const ROLE_NAVIGATION = {
       to: "/admin/vehicles",
       label: "Pojazdy",
     },
+    {
+      to: "/admin/devices",
+      label: "Urządzenia",
+    },
   ],
 } as const satisfies Record<UserRole, readonly RoleNavigationItem[]>
 
