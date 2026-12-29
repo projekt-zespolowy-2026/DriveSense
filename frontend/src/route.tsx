@@ -5,6 +5,7 @@ import { RequireAuth } from "./auth/RequireAuth"
 import { RequireRole } from "./auth/RequireRole"
 import { RoleHomeRedirect } from "./auth/RoleHomeRedirect"
 import { AdminHomePage } from "./pages/AdminHomePage"
+import { AdminUsersPage } from "./pages/AdminUsersPage"
 import { DriverHomePage } from "./pages/DriverHomePage"
 import { DtcCatalogPage } from "./pages/DtcCatalogPage"
 import { DtcDetailsPage } from "./pages/DtcDetailsPage"
@@ -74,6 +75,7 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { index: true, Component: AdminHomePage },
+          { path: "users", Component: AdminUsersPage },
           { path: "import", element: <TripImportPage role="admin" /> },
           {
             path: "trips/:tripId",

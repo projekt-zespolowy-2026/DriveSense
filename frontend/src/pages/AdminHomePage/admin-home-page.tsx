@@ -2,15 +2,15 @@ import { Link } from "react-router"
 
 import { PlaceholderSection } from "@/components/PlaceholderSection"
 import { buttonVariants } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
-const SECTIONS = [
-  "Użytkownicy",
-  "Pojazdy",
-  "Urządzenia",
-  "Tokeny urządzeń",
-  "Przypisania",
-]
+const SECTIONS = ["Pojazdy", "Urządzenia", "Tokeny urządzeń", "Przypisania"]
 
 export function AdminHomePage() {
   return (
@@ -39,6 +39,22 @@ export function AdminHomePage() {
         </div>
       </header>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Użytkownicy</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link
+              to="/admin/users"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "w-fit",
+              )}
+            >
+              Zarządzaj użytkownikami
+            </Link>
+          </CardContent>
+        </Card>
         {SECTIONS.map((title) => (
           <PlaceholderSection key={title} title={title} />
         ))}

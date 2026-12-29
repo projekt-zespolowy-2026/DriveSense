@@ -48,6 +48,10 @@ export const ROLE_NAVIGATION = {
       label: "Panel administratora",
       end: true,
     },
+    {
+      to: "/admin/users",
+      label: "Użytkownicy",
+    },
   ],
 } as const satisfies Record<UserRole, readonly RoleNavigationItem[]>
 
