@@ -1,6 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { useListDevices } from "@/api/generated"
+import type { DeviceWithToken } from "@/api/generated/model"
 import { useAllVehicles } from "@/api/lookups"
 import { RetryableAlert } from "@/components/RetryableAlert"
 import { Badge } from "@/components/ui/badge"
@@ -27,6 +30,9 @@ import {
   formatDeviceLastSeen,
   formatDeviceVehicle,
 } from "@/lib/device-format"
+
+import { DeviceTokenDialog } from "./device-token-dialog"
+import { RegisterDeviceDialog } from "./register-device-dialog"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 
@@ -72,7 +78,13 @@ function AdminDevicesSkeleton() {
 }
 
 export function AdminDevicesPage() {
+  const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [registerOpen, setRegisterOpen] = useState(false)
+  const [issuedToken, setIssuedToken] = useState<{
+    deviceId: string
+    token: string
+  } | null>(null)
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1
   const offset = (page - 1) * DEVICES_PAGE_SIZE
 
@@ -82,6 +94,10 @@ export function AdminDevicesPage() {
   })
   const vehiclesQuery = useAllVehicles()
 
+  function refreshDevices() {
+    void queryClient.invalidateQueries({ queryKey: ["/api/v1/devices"] })
+  }
+
   function updatePage(nextPage: number) {
     const next = new URLSearchParams(searchParams)
     if (nextPage <= 1) {
@@ -90,6 +106,15 @@ export function AdminDevicesPage() {
       next.set("page", String(nextPage))
     }
     setSearchParams(next)
+  }
+
+  function handleDeviceRegistered(device: DeviceWithToken) {
+    const currentTotal = devicesQuery.data?.total ?? 0
+    const targetPage = Math.floor(currentTotal / DEVICES_PAGE_SIZE) + 1
+    refreshDevices()
+    setRegisterOpen(false)
+    updatePage(targetPage)
+    setIssuedToken({ deviceId: device.device_id, token: device.token })
   }
 
   function renderDevicesBody() {
@@ -249,9 +274,31 @@ export function AdminDevicesPage() {
             Przeglądaj urządzenia, ich przypisanie do pojazdów oraz status.
           </p>
         </div>
+        <Button
+          type="button"
+          size="sm"
+          className="w-fit"
+          onClick={() => setRegisterOpen(true)}
+        >
+          Zarejestruj urządzenie
+        </Button>
       </header>
 
       {renderDevicesBody()}
+
+      <RegisterDeviceDialog
+        open={registerOpen}
+        onOpenChange={setRegisterOpen}
+        onRegistered={handleDeviceRegistered}
+      />
+
+      {issuedToken && (
+        <DeviceTokenDialog
+          deviceId={issuedToken.deviceId}
+          token={issuedToken.token}
+          onClose={() => setIssuedToken(null)}
+        />
+      )}
     </section>
   )
 }
