@@ -6,6 +6,7 @@ import type {
   VehicleStatus,
   VehicleUpdate,
 } from "@/api/generated/model"
+import { useAllUsers } from "@/api/lookups"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +26,7 @@ import {
   mapUpdateVehicleError,
   type UpdateVehicleFormErrors,
 } from "./vehicle-errors"
+import { VehicleOwnerSelect } from "./vehicle-owner-select"
 import { editVehicleSchema, VEHICLE_STATUSES } from "./vehicle-schema"
 
 export interface EditVehicleDialogProps {
@@ -44,13 +46,19 @@ export function EditVehicleDialog({
   const [model, setModel] = useState(vehicle.model)
   const [year, setYear] = useState(String(vehicle.year))
   const [status, setStatus] = useState<VehicleStatus>(vehicle.status)
+  const [ownerValue, setOwnerValue] = useState(
+    vehicle.owner_id === null ? "" : String(vehicle.owner_id),
+  )
   const [errors, setErrors] = useState<UpdateVehicleFormErrors>({})
+  const usersQuery = useAllUsers()
 
   const hasChanges =
     make !== vehicle.make ||
     model !== vehicle.model ||
     year !== String(vehicle.year) ||
-    status !== vehicle.status
+    status !== vehicle.status ||
+    ownerValue !==
+      (vehicle.owner_id === null ? "" : String(vehicle.owner_id))
 
   const mutation = useUpdateVehicle({
     mutation: {
@@ -125,6 +133,10 @@ export function EditVehicleDialog({
     }
     if (parsed.data.status !== vehicle.status) {
       data.status = parsed.data.status
+    }
+    const ownerId = ownerValue === "" ? null : Number(ownerValue)
+    if (ownerId !== vehicle.owner_id) {
+      data.owner_id = ownerId
     }
 
     if (Object.keys(data).length === 0) {
@@ -295,6 +307,19 @@ export function EditVehicleDialog({
                 </p>
               )}
             </div>
+
+            <VehicleOwnerSelect
+              id="edit-vehicle-owner"
+              value={ownerValue}
+              users={usersQuery.data}
+              currentOwnerId={vehicle.owner_id}
+              disabled={isSubmitting}
+              error={errors.owner_id}
+              onChange={(value) => {
+                setOwnerValue(value)
+                clearFieldError("owner_id")
+              }}
+            />
           </div>
 
           <DialogFooter>

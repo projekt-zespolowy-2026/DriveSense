@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 
 import { useCreateVehicle } from "@/api/generated"
 import type { Vehicle, VehicleCreate } from "@/api/generated/model"
+import { useAllUsers } from "@/api/lookups"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,6 +21,7 @@ import {
   mapCreateVehicleError,
   type VehicleFormErrors,
 } from "./vehicle-errors"
+import { VehicleOwnerSelect } from "./vehicle-owner-select"
 import { createVehicleSchema } from "./vehicle-schema"
 
 export interface CreateVehicleDialogProps {
@@ -37,7 +39,9 @@ export function CreateVehicleDialog({
   const [make, setMake] = useState("")
   const [model, setModel] = useState("")
   const [year, setYear] = useState("")
+  const [ownerValue, setOwnerValue] = useState("")
   const [errors, setErrors] = useState<VehicleFormErrors>({})
+  const usersQuery = useAllUsers()
 
   const mutation = useCreateVehicle({
     mutation: {
@@ -63,6 +67,7 @@ export function CreateVehicleDialog({
     setMake("")
     setModel("")
     setYear("")
+    setOwnerValue("")
     setErrors({})
   }
 
@@ -117,6 +122,9 @@ export function CreateVehicleDialog({
       make: parsed.data.make,
       model: parsed.data.model,
       year: Number(parsed.data.year),
+    }
+    if (ownerValue !== "") {
+      data.owner_id = Number(ownerValue)
     }
     mutation.mutate({ data })
   }
@@ -254,6 +262,18 @@ export function CreateVehicleDialog({
                 </p>
               )}
             </div>
+
+            <VehicleOwnerSelect
+              id="create-vehicle-owner"
+              value={ownerValue}
+              users={usersQuery.data}
+              disabled={isSubmitting}
+              error={errors.owner_id}
+              onChange={(value) => {
+                setOwnerValue(value)
+                clearFieldError("owner_id")
+              }}
+            />
           </div>
 
           <DialogFooter>
