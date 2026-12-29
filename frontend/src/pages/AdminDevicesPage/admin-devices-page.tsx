@@ -3,7 +3,11 @@ import { useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { useListDevices } from "@/api/generated"
-import type { Device, DeviceWithToken } from "@/api/generated/model"
+import type {
+  Device,
+  DeviceStatus,
+  DeviceWithToken,
+} from "@/api/generated/model"
 import { useAllVehicles } from "@/api/lookups"
 import { RetryableAlert } from "@/components/RetryableAlert"
 import { Badge } from "@/components/ui/badge"
@@ -31,6 +35,7 @@ import {
   formatDeviceVehicle,
 } from "@/lib/device-format"
 
+import { DeviceStatusDialog } from "./device-status-dialog"
 import { DeviceTokenDialog } from "./device-token-dialog"
 import { EditDeviceDialog } from "./edit-device-dialog"
 import { RegisterDeviceDialog } from "./register-device-dialog"
@@ -84,6 +89,10 @@ export function AdminDevicesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [registerOpen, setRegisterOpen] = useState(false)
   const [editingDevice, setEditingDevice] = useState<Device | null>(null)
+  const [statusChange, setStatusChange] = useState<{
+    device: Device
+    target: DeviceStatus
+  } | null>(null)
   const [issuedToken, setIssuedToken] = useState<{
     deviceId: string
     token: string
@@ -123,6 +132,11 @@ export function AdminDevicesPage() {
   function handleDeviceUpdated() {
     refreshDevices()
     setEditingDevice(null)
+  }
+
+  function handleDeviceStatusUpdated() {
+    refreshDevices()
+    setStatusChange(null)
   }
 
   function renderDevicesBody() {
@@ -233,15 +247,48 @@ export function AdminDevicesPage() {
                       {formatDeviceLastSeen(device.last_seen_at)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        aria-label={`Edytuj urządzenie ${device.device_id}`}
-                        onClick={() => setEditingDevice(device)}
-                      >
-                        Edytuj
-                      </Button>
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          aria-label={`Edytuj urządzenie ${device.device_id}`}
+                          onClick={() => setEditingDevice(device)}
+                        >
+                          Edytuj
+                        </Button>
+                        {device.status === "active" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            aria-label={`Odwołaj urządzenie ${device.device_id}`}
+                            onClick={() =>
+                              setStatusChange({
+                                device,
+                                target: "revoked",
+                              })
+                            }
+                          >
+                            Odwołaj
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            aria-label={`Przywróć urządzenie ${device.device_id}`}
+                            onClick={() =>
+                              setStatusChange({
+                                device,
+                                target: "active",
+                              })
+                            }
+                          >
+                            Przywróć
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -318,6 +365,17 @@ export function AdminDevicesPage() {
           device={editingDevice}
           onClose={() => setEditingDevice(null)}
           onUpdated={handleDeviceUpdated}
+          onRefreshList={refreshDevices}
+        />
+      )}
+
+      {statusChange && (
+        <DeviceStatusDialog
+          key={`${statusChange.device.id}-${statusChange.target}`}
+          device={statusChange.device}
+          targetStatus={statusChange.target}
+          onClose={() => setStatusChange(null)}
+          onUpdated={handleDeviceStatusUpdated}
           onRefreshList={refreshDevices}
         />
       )}
