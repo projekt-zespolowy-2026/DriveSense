@@ -3,13 +3,17 @@ import { describe, expect, it } from "vitest"
 import { ProblemError } from "@/api/problem"
 
 import {
+  DEVICE_NOT_FOUND_ERROR,
   DEVICE_VEHICLE_NOT_FOUND_ERROR,
   DUPLICATE_DEVICE_ID_ERROR,
   INVALID_DEVICE_FORM_ERROR,
   INVALID_DEVICE_STATUS_ERROR,
   REGISTER_DEVICE_FORBIDDEN_ERROR,
   REGISTER_DEVICE_GENERIC_ERROR,
+  UPDATE_DEVICE_FORBIDDEN_ERROR,
+  UPDATE_DEVICE_GENERIC_ERROR,
   mapCreateDeviceError,
+  mapUpdateDeviceError,
 } from "./device-errors"
 import { DEVICE_ID_INVALID_ERROR } from "./device-schema"
 
@@ -75,6 +79,49 @@ describe("mapCreateDeviceError", () => {
     })
     expect(mapCreateDeviceError(new Error("network"))).toEqual({
       form: REGISTER_DEVICE_GENERIC_ERROR,
+    })
+  })
+})
+
+describe("mapUpdateDeviceError", () => {
+  it("maps missing devices to a form error with a list refresh", () => {
+    expect(mapUpdateDeviceError(problem(404))).toEqual({
+      form: DEVICE_NOT_FOUND_ERROR,
+      refreshList: true,
+    })
+  })
+
+  it("maps validation errors to their fields", () => {
+    expect(
+      mapUpdateDeviceError(
+        problem(422, [
+          {
+            field: "vehicle_id",
+            code: "unknown_vehicle",
+            message: "Vehicle does not exist.",
+          },
+          {
+            field: "status",
+            code: "literal_error",
+            message: "Input should be 'active' or 'revoked'",
+          },
+        ]),
+      ),
+    ).toEqual({
+      vehicle_id: DEVICE_VEHICLE_NOT_FOUND_ERROR,
+      status: INVALID_DEVICE_STATUS_ERROR,
+    })
+  })
+
+  it("maps forbidden, empty validation and unexpected errors", () => {
+    expect(mapUpdateDeviceError(problem(403))).toEqual({
+      form: UPDATE_DEVICE_FORBIDDEN_ERROR,
+    })
+    expect(mapUpdateDeviceError(problem(422))).toEqual({
+      form: INVALID_DEVICE_FORM_ERROR,
+    })
+    expect(mapUpdateDeviceError(new Error("network"))).toEqual({
+      form: UPDATE_DEVICE_GENERIC_ERROR,
     })
   })
 })

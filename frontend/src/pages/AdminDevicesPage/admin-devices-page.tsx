@@ -3,7 +3,7 @@ import { useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { useListDevices } from "@/api/generated"
-import type { DeviceWithToken } from "@/api/generated/model"
+import type { Device, DeviceWithToken } from "@/api/generated/model"
 import { useAllVehicles } from "@/api/lookups"
 import { RetryableAlert } from "@/components/RetryableAlert"
 import { Badge } from "@/components/ui/badge"
@@ -32,6 +32,7 @@ import {
 } from "@/lib/device-format"
 
 import { DeviceTokenDialog } from "./device-token-dialog"
+import { EditDeviceDialog } from "./edit-device-dialog"
 import { RegisterDeviceDialog } from "./register-device-dialog"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
@@ -63,12 +64,13 @@ function AdminDevicesSkeleton() {
             <div
               key={index}
               aria-hidden="true"
-              className="grid grid-cols-2 gap-4 sm:grid-cols-[2fr_2fr_1fr_2fr]"
+              className="grid grid-cols-2 gap-4 sm:grid-cols-[2fr_2fr_1fr_2fr_auto]"
             >
               <Skeleton className="h-5 w-32 max-w-full" />
               <Skeleton className="h-5 w-44 max-w-full" />
               <Skeleton className="h-5 w-20" />
               <Skeleton className="h-5 w-36 max-w-full" />
+              <Skeleton className="h-5 w-16" />
             </div>
           ))}
         </div>
@@ -81,6 +83,7 @@ export function AdminDevicesPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [registerOpen, setRegisterOpen] = useState(false)
+  const [editingDevice, setEditingDevice] = useState<Device | null>(null)
   const [issuedToken, setIssuedToken] = useState<{
     deviceId: string
     token: string
@@ -115,6 +118,11 @@ export function AdminDevicesPage() {
     setRegisterOpen(false)
     updatePage(targetPage)
     setIssuedToken({ deviceId: device.device_id, token: device.token })
+  }
+
+  function handleDeviceUpdated() {
+    refreshDevices()
+    setEditingDevice(null)
   }
 
   function renderDevicesBody() {
@@ -200,6 +208,7 @@ export function AdminDevicesPage() {
                   <TableHead>Pojazd</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Ostatnio widziane</TableHead>
+                  <TableHead className="text-right">Akcje</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -222,6 +231,17 @@ export function AdminDevicesPage() {
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {formatDeviceLastSeen(device.last_seen_at)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        aria-label={`Edytuj urządzenie ${device.device_id}`}
+                        onClick={() => setEditingDevice(device)}
+                      >
+                        Edytuj
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -291,6 +311,16 @@ export function AdminDevicesPage() {
         onOpenChange={setRegisterOpen}
         onRegistered={handleDeviceRegistered}
       />
+
+      {editingDevice && (
+        <EditDeviceDialog
+          key={editingDevice.id}
+          device={editingDevice}
+          onClose={() => setEditingDevice(null)}
+          onUpdated={handleDeviceUpdated}
+          onRefreshList={refreshDevices}
+        />
+      )}
 
       {issuedToken && (
         <DeviceTokenDialog
