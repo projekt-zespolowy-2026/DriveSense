@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { useListVehicles } from "@/api/generated"
@@ -27,6 +29,8 @@ import {
   VEHICLE_STATUS_LABELS,
   VEHICLES_PAGE_SIZE,
 } from "@/lib/vehicle-format"
+
+import { CreateVehicleDialog } from "./create-vehicle-dialog"
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
 
@@ -81,7 +85,9 @@ function AdminVehiclesSkeleton() {
 }
 
 export function AdminVehiclesPage() {
+  const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [createOpen, setCreateOpen] = useState(false)
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1
   const offset = (page - 1) * VEHICLES_PAGE_SIZE
 
@@ -91,6 +97,10 @@ export function AdminVehiclesPage() {
   })
   const usersQuery = useAllUsers()
 
+  function refreshVehicles() {
+    void queryClient.invalidateQueries({ queryKey: ["/api/v1/vehicles"] })
+  }
+
   function updatePage(nextPage: number) {
     const next = new URLSearchParams(searchParams)
     if (nextPage <= 1) {
@@ -99,6 +109,14 @@ export function AdminVehiclesPage() {
       next.set("page", String(nextPage))
     }
     setSearchParams(next)
+  }
+
+  function handleVehicleCreated() {
+    const currentTotal = vehiclesQuery.data?.total ?? 0
+    const targetPage = Math.floor(currentTotal / VEHICLES_PAGE_SIZE) + 1
+    refreshVehicles()
+    setCreateOpen(false)
+    updatePage(targetPage)
   }
 
   function renderVehiclesBody() {
@@ -261,9 +279,23 @@ export function AdminVehiclesPage() {
             właścicieli.
           </p>
         </div>
+        <Button
+          type="button"
+          size="sm"
+          className="w-fit"
+          onClick={() => setCreateOpen(true)}
+        >
+          Dodaj pojazd
+        </Button>
       </header>
 
       {renderVehiclesBody()}
+
+      <CreateVehicleDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={handleVehicleCreated}
+      />
     </section>
   )
 }
