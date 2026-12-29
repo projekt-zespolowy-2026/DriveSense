@@ -124,7 +124,10 @@ const roleCases: ReadonlyArray<{
     heading: "Administrator",
     label: "Administrator",
     navLabel: "Panel administratora",
-    navItems: [{ label: "Panel administratora", href: "/admin" }],
+    navItems: [
+      { label: "Panel administratora", href: "/admin" },
+      { label: "Użytkownicy", href: "/admin/users" },
+    ],
     user: testAdminUser,
   },
 ]
