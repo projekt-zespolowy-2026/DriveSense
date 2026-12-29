@@ -14,6 +14,7 @@ import {
 import { AuthProvider } from "@/auth/AuthProvider"
 import type { AuthSessionStore } from "@/auth/session-store"
 import { Toaster } from "@/components/ui/toast"
+import { ThemeProvider } from "@/theme/ThemeProvider"
 
 export function createTestQueryClient(): QueryClient {
   return new QueryClient({
@@ -54,15 +55,17 @@ export function renderWithProviders(
 
   function Wrapper({ children }: { children: ReactNode }) {
     const content = (
-      <QueryClientProvider client={queryClient}>
-        {withAuth ? (
-          <AuthProvider store={authStore}>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          {withAuth ? (
+            <AuthProvider store={authStore}>
+              <Toaster>{children}</Toaster>
+            </AuthProvider>
+          ) : (
             <Toaster>{children}</Toaster>
-          </AuthProvider>
-        ) : (
-          <Toaster>{children}</Toaster>
-        )}
-      </QueryClientProvider>
+          )}
+        </QueryClientProvider>
+      </ThemeProvider>
     )
 
     return strictMode ? <StrictMode>{content}</StrictMode> : content

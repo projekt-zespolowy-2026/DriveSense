@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import { getAccessToken } from "@/auth/token-store"
 import { routes } from "@/route"
+import { THEME_STORAGE_KEY } from "@/theme/theme"
 import {
   TEST_API_BASE_URL,
   problemResponse,
@@ -388,5 +389,14 @@ describe("LoginPage", () => {
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe("/login")
     expect(screen.getByLabelText("E-mail")).toBeInTheDocument()
+  })
+
+  it("applies the saved theme on the login screen", async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "dark")
+
+    await renderLoginForm()
+
+    expect(document.documentElement).toHaveClass("dark")
+    expect(document.documentElement.style.colorScheme).toBe("dark")
   })
 })
